@@ -35,7 +35,11 @@
       doneSql: {},
       doneLabs: {},
       doneStories: {},
-      doneCards: {}
+      doneCards: {},
+      bosses: {},
+      stars: {},
+      freezes: 0,
+      league: null
     };
   }
 
@@ -49,7 +53,8 @@
       const prev = new Date(s.lastDay + "T00:00:00");
       const now = new Date(todayKey() + "T00:00:00");
       const diff = Math.round((now - prev) / 86400000);
-      s.streak = diff === 1 ? (s.streak || 1) + 1 : 1;
+      if (diff === 2 && s.freezes > 0) { s.freezes -= 1; s.frozeOn = todayKey(); s.streak = (s.streak || 1) + 1; }
+      else s.streak = diff === 1 ? (s.streak || 1) + 1 : 1;
       s.lastDay = todayKey();
     }
     if (!s.daily || s.daily.day !== todayKey()) {
@@ -217,7 +222,28 @@
     return { kind: "pattern", item: patterns[0], chapter: "Pattern Mastery", subtitle: "Replay & sharpen speed" };
   }
 
+  /* Weekly league: your XP this week against nine simulated rivals whose pace is fixed by a per-week seed. */
+  const RIVALS = ["Asha", "Milo", "Kenji", "Lena", "Tariq", "Noor", "Ivo", "Priya", "Sam"];
+  function league() {
+    const now = new Date(), mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    const week = mon.toISOString().slice(0, 10);
+    if (!state.league || state.league.week !== week) { state.league = { week, base: state.totalXp, seed: Math.floor(Math.random() * 1e6) }; save(); }
+    const frac = Math.min(1, (now - mon) / (7 * 86400000));
+    let x = state.league.seed;
+    const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+    const rows = RIVALS.map((name) => ({ name, xp: Math.round((250 + rnd() * 1500) * Math.pow(frac, 0.8 + rnd() * 0.5) / 10) * 10 }));
+    rows.push({ name: state.name || "You", xp: state.totalXp - state.league.base, me: true });
+    rows.sort((a, b) => b.xp - a.xp);
+    return { rows, rank: rows.findIndex((r) => r.me) + 1, daysLeft: Math.max(1, Math.ceil((1 - frac) * 7)) };
+  }
+  function buyFreeze() {
+    if (state.gems < 30 || state.freezes >= 2) return false;
+    state.gems -= 30; state.freezes += 1; save(); return true;
+  }
+
   AC.State = {
+    league,
+    buyFreeze,
     get: () => state,
     save,
     xpForLevel,

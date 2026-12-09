@@ -107,7 +107,7 @@
         if (cur) chunks.push(cur.trim());
       }
     });
-    return chunks.filter(Boolean).slice(0, 5);
+    return chunks.filter(Boolean);
   }
 
   function launchLessonQuest(host, lesson) {
@@ -122,9 +122,9 @@
       steps,
       onComplete: () => {
         const res = AC.State.markStudyDone("lesson", lesson.id);
-        showQuestVictory(host, lesson.title, res, () => renderLearn(host));
+        showQuestVictory(host, lesson.title, res, () => AC.Campaign.renderLearn(host));
       },
-      onExit: () => renderLearn(host)
+      onExit: () => AC.Campaign.renderLearn(host)
     });
   }
 
@@ -216,9 +216,9 @@
       steps,
       onComplete: () => {
         const res = AC.State.markStudyDone("pattern", pattern.id);
-        showQuestVictory(host, pattern.id, res, () => renderLearn(host));
+        showQuestVictory(host, pattern.id, res, () => AC.Campaign.renderLearn(host));
       },
-      onExit: () => renderLearn(host)
+      onExit: () => AC.Campaign.renderLearn(host)
     });
   }
 
@@ -243,9 +243,9 @@
       steps,
       onComplete: () => {
         const res = AC.State.markStudyDone("sql", sqlEx.id);
-        showQuestVictory(host, sqlEx.title, res, () => renderLearn(host));
+        showQuestVictory(host, sqlEx.title, res, () => AC.Campaign.renderLearn(host));
       },
-      onExit: () => renderLearn(host)
+      onExit: () => AC.Campaign.renderLearn(host)
     });
   }
 
@@ -268,9 +268,9 @@
       steps,
       onComplete: () => {
         const res = AC.State.markStudyDone("lab", isPrompt ? "sdp:" + item.id : item.id);
-        showQuestVictory(host, item.title, res, () => renderLearn(host));
+        showQuestVictory(host, item.title, res, () => AC.Campaign.renderLearn(host));
       },
-      onExit: () => renderLearn(host)
+      onExit: () => AC.Campaign.renderLearn(host)
     });
   }
 

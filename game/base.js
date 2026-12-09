@@ -64,6 +64,16 @@
         ${S.chests.length ? "" : `<div class="small faint">Next reward in ${toChest} completed item${toChest === 1 ? "" : "s"}.</div>`}
       </div>
 
+      ${(() => { const L = AC.State.league(); return `<div class="stack">
+        <div class="section-hdr"><h2 class="title">This week's league</h2><span class="chip">${L.daysLeft} day${L.daysLeft === 1 ? "" : "s"} left</span></div>
+        <div class="card">${L.rows.map((r, i) => `<div class="kv ${r.me ? "strong" : ""}"><span><span class="faint num rank">${i + 1}</span>${AC.esc(r.me ? "You" : r.name)}${i < 3 ? ` <span class="chip ok">Top 3</span>` : ""}</span><span class="num">${r.xp} XP</span></div>`).join("")}</div>
+        <div class="small faint">The other learners are simulated. Finish in the top 3 by Sunday.</div>
+      </div>
+      <div class="stack">
+        <div class="section-hdr"><h2 class="title">Streak</h2><span class="chip">${S.streak} day${S.streak === 1 ? "" : "s"}</span></div>
+        <div class="item"><span class="ico-box">${AC.ico("flame", 20)}</span><span class="grow"><span class="item-title">Streak freeze · ${S.freezes || 0}/2</span><div class="item-sub">Covers one missed day</div></span><button class="btn sm" id="buy-freeze" ${S.gems < 30 || S.freezes >= 2 ? "disabled" : ""}>30 ${AC.ico("gem", 16)}</button></div>
+      </div>`; })()}
+
       <div class="stack">
         <h2 class="title">By area</h2>
         <div class="list">
@@ -94,6 +104,8 @@
         });
       };
     });
+    const bf = host.querySelector("#buy-freeze");
+    if (bf) bf.onclick = () => { if (AC.State.buyFreeze()) { AC.Audio.upgrade(); AC.toast("Streak freeze added"); AC.goTab("base"); } };
     host.querySelectorAll("[data-wtab]").forEach((b) => {
       b.onclick = () => { AC.Audio.click(); AC.goTab(b.dataset.wtab, b.dataset.wsub || null); };
     });

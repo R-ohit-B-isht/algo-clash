@@ -2,7 +2,7 @@
 
 A mobile app that teaches data structures, algorithms, SQL and system design in short interactive lessons. Content comes from [dsa-study-desk](https://github.com/R-ohit-B-isht/dsa-study-desk).
 
-- **Learn**: guided path of lessons, pattern walkthroughs with code assembly, tap-to-build SQL, system design.
+- **Learn**: 41 worlds in five tracks (Python, Algorithms, Systems, SQL, Maths), 533 nodes. Each node is an animated chapter with questions built from its own steps, a problem you assemble and run against the real tests in Python, a why ladder, or a world boss exam that unlocks the next world. Stars per node, daily mix, weekly league, streak freeze.
 - **Duel**: boss fights where every move is a real question.
 - **Review**: missed questions come back until answered correctly, plus flashcards.
 - **Progress**: mastery by area and daily goals.
