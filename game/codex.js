@@ -19,9 +19,8 @@
   function rewardToast(res, label) {
     if (!res) return;
     AC.Audio.upgrade();
-    const r = res.reward;
-    AC.floatPop(`+${r.gold}🪙 +${r.elixir}💧${r.gems ? ` +${r.gems}💎` : ""}`, "#4ade80");
-    AC.toast(`${label} mastered!${res.card ? ` +${r.shards} ${res.card.name} shards` : ""}`);
+    AC.floatPop(`+${res.xp || 40} XP${res.gems ? ` +${res.gems} Gems` : ""}`, "#4ade80");
+    AC.toast(`${label} mastered! +${res.xp || 40} XP`);
   }
 
   function renderCodex(host, subView, opts = {}) {

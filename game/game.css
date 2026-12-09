@@ -1006,20 +1006,28 @@ html, body {
 }
 
 /* Modal Sheet */
-.modal-backdrop {
+.modal-layer {
   position: absolute;
   inset: 0;
-  background: rgba(3, 8, 20, 0.78);
-  backdrop-filter: blur(5px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   z-index: 40;
   padding: 10px;
 }
-.modal-backdrop[hidden] { display: none; }
+.modal-layer[hidden] { display: none; }
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 8, 20, 0.78);
+  backdrop-filter: blur(5px);
+  z-index: 1;
+}
 
 .modal-sheet {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-height: 88%;
   overflow-y: auto;
@@ -1095,6 +1103,204 @@ html, body {
   text-overflow: ellipsis;
 }
 .game-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ============================================================
+   LEARNING-FIRST CAMPAIGN PATH, INTERACTIVE QUESTS & CODE BLOCKS
+   ============================================================ */
+.chapter-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.chapter-tabs::-webkit-scrollbar { display: none; }
+.chapter-pill {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 99px;
+  background: rgba(15, 31, 61, 0.9);
+  border: 1.5px solid rgba(96, 165, 250, 0.25);
+  color: #cbd5e1;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chapter-pill.active {
+  background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+  border-color: #93c5fd;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.4);
+}
+
+.campaign-path {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  padding: 4px 0;
+}
+.path-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(21, 41, 82, 0.95), rgba(11, 23, 49, 0.96));
+  border: 2px solid rgba(96, 165, 250, 0.25);
+  border-radius: 16px;
+  padding: 12px;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), border-color 140ms;
+}
+.path-node:active { transform: scale(0.98); }
+.path-node.current {
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.95), rgba(88, 28, 135, 0.9));
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.28);
+}
+.path-node.done {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: linear-gradient(180deg, rgba(16, 48, 42, 0.9), rgba(10, 26, 36, 0.95));
+}
+.node-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1e3a8a, #0f172a);
+  border: 2px solid #60a5fa;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+}
+.path-node.current .node-badge {
+  background: linear-gradient(180deg, #fde047, #d97706);
+  border-color: #fff;
+  color: #1c1003;
+}
+.path-node.done .node-badge {
+  background: linear-gradient(180deg, #4ade80, #15803d);
+  border-color: #dcfce7;
+  color: #052e16;
+}
+.node-meta { flex: 1; min-width: 0; }
+.node-kicker { font-size: 10px; font-weight: 800; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.04em; }
+.node-title { font-family: var(--font-display); font-size: 14px; font-weight: 900; margin-top: 2px; line-height: 1.25; }
+.node-sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+
+/* Interactive Quest Runner */
+.quest-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quest-dots {
+  flex: 1;
+  display: flex;
+  gap: 5px;
+}
+.quest-dot {
+  flex: 1;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.25);
+  transition: background 200ms;
+}
+.quest-dot.done { background: #4ade80; }
+.quest-dot.active { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
+
+/* Code-Block Assembly (Phone-Native Coding!) */
+.code-stage {
+  background: #050b18;
+  border: 1.5px solid rgba(96, 165, 250, 0.3);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: #e2e8f0;
+  overflow-x: auto;
+  white-space: pre;
+}
+.code-slot-line {
+  display: block;
+  margin: 4px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1.5px dashed rgba(251, 191, 36, 0.65);
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  min-height: 30px;
+  cursor: pointer;
+}
+.code-slot-line.filled {
+  border-style: solid;
+  border-color: #60a5fa;
+  background: rgba(37, 99, 235, 0.22);
+  color: #fff;
+}
+.token-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.token-tray.inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.code-chip {
+  background: rgba(15, 31, 61, 0.96);
+  border: 1.5px solid rgba(147, 197, 253, 0.4);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 100ms, opacity 120ms, border-color 120ms;
+}
+.code-chip:active { transform: scale(0.98); }
+.code-chip.used { opacity: 0.3; pointer-events: none; }
+
+.explain-box {
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  border: 2px solid #4ade80;
+  background: rgba(20, 83, 45, 0.35);
+  color: #ecfdf5;
+}
+.explain-box.wrong {
+  border-color: #f87171;
+  background: rgba(127, 29, 29, 0.38);
+  color: #fef2f2;
+}
+.explain-box b { color: #fde68a; }
+
+.choice-btn {
+  width: 100%;
+  background: rgba(15, 31, 61, 0.92);
+  border: 1.5px solid rgba(96, 165, 250, 0.3);
+  border-radius: 12px;
+  padding: 11px 12px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.choice-btn.correct { border-color: #4ade80; background: rgba(22, 163, 74, 0.3); }
+.choice-btn.wrong { border-color: #f87171; background: rgba(220, 38, 38, 0.28); }
+.choice-btn:disabled { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
