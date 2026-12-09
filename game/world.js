@@ -629,7 +629,7 @@
     if (!qs.length) { AC.toast("Nothing to ask yet"); return back(); }
     const go = () => {
       if (at >= qs.length) { const xp = hits * (xpEach || 6); AC.State.addRewards({ xp }); S().daily.reviews += 1; AC.State.save(); AC.Audio.victory(); return AC.UI.celebrate(host, { title: title + " done", sub: `${hits} of ${qs.length} correct${hits < qs.length ? " · missed ones are in Review" : ""}`, rewards: [{ label: "XP earned", value: "+" + xp }], onDone: back }); }
-      ask(host, qs[at], { progress: at / qs.length, count: `${at + 1}/${qs.length}`, onExit: back }, (r) => { if (r) hits++; at++; go(); });
+      ask(host, qs[at], { progress: at / qs.length, count: `${at + 1}/${qs.length}`, onExit: back }, (r) => { if (r) { hits++; if (qs[at].onRight) qs[at].onRight(); } at++; go(); });
     };
     go();
   }
@@ -658,6 +658,23 @@
     if (n.type === "lesson" || n.type === "topic" || n.type === "drill" || n.type === "custom") return playReader(host, n, back);
     if (n.type === "pattern") return AC.Campaign.launchPatternQuest(host, n.ref);
     if (n.type === "sql") return AC.Campaign.launchSqlQuest(host, n.ref);
+  }
+
+  const findNode = (id) => nodesOf((n) => n.id === id)[0];
+  /* Open any node from outside the map (Library, labs) and return to the caller afterwards. */
+  function open(host, id, back0) {
+    const n = typeof id === "string" ? findNode(id) : id; if (!n) return false;
+    const back = () => { AC.UI.leave(); back0(); };
+    AC.Audio.click();
+    if (n.type === "chapter") playChapter(host, n, back);
+    else if (n.type === "why") playWhy(host, n, back);
+    else if (n.type === "solve") playSolve(host, n, back);
+    else if (n.type === "pattern" || n.type === "sql") {
+      const orig = AC.Campaign.renderLearn;
+      AC.Campaign.renderLearn = () => { AC.Campaign.renderLearn = orig; back(); };
+      n.type === "pattern" ? AC.Campaign.launchPatternQuest(host, n.ref) : AC.Campaign.launchSqlQuest(host, n.ref);
+    } else playReader(host, n, back);
+    return true;
   }
 
   const ICON = { chapter: "play", lesson: "learn", solve: "code", pattern: "target", sql: "sql", why: "why", boss: "shield", topic: "topics", drill: "code", custom: "learn" };
@@ -712,6 +729,6 @@
     const cur = host.querySelector(".world.open"); if (cur && openWorld.idx > 0) cur.scrollIntoView({ block: "start" });
   }
 
-  AC.World = { TRACKS, playSolve, quizRun, poolOf, DRILLS, drillQs, ask, isDoneNode: isDone, worldDone, worldOpen, solveNode, topicNode, setTrack: (id, w) => { trackId = id; openWorld = w || null; }, lessonOf, playReader, practice, starStr, dailyMix, renderLearn, launch, nextNode, isDone, worldPool, chapterPlan, playSolve, stats: () => ({ worlds: TRACKS.reduce((a, t) => a + t.worlds.length, 0), nodes: TRACKS.reduce((a, t) => a + t.worlds.reduce((b, w) => b + w.nodes.length + 1, 0), 0) }) };
+  AC.World = { TRACKS, open, findNode, playSolve, quizRun, poolOf, DRILLS, drillQs, ask, isDoneNode: isDone, worldDone, worldOpen, solveNode, topicNode, setTrack: (id, w) => { trackId = id; openWorld = w || null; }, lessonOf, playReader, practice, starStr, dailyMix, renderLearn, launch, nextNode, isDone, worldPool, chapterPlan, playSolve, stats: () => ({ worlds: TRACKS.reduce((a, t) => a + t.worlds.length, 0), nodes: TRACKS.reduce((a, t) => a + t.worlds.reduce((b, w) => b + w.nodes.length + 1, 0), 0) }) };
   AC.Campaign.renderLearn = renderLearn;
 })();

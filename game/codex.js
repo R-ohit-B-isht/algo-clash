@@ -24,8 +24,8 @@
       { id: "patterns", ico: "target", name: "Patterns", cnt: `${(DSA.PATTERN_MAP || []).length} patterns` },
       { id: "sql", ico: "sql", name: "SQL", cnt: `${Object.keys(S.doneSql).length} / ${(DSA.SQL_EX || []).length} queries` },
       { id: "cards", ico: "cards", name: "Flashcards", cnt: `${Object.keys(DSA.CARDS_X || {}).length} decks` },
-      { id: "lab", ico: "design", name: "System design", cnt: `${(DSA.LAB || []).length} labs · ${(DSA.SD_PROMPTS || []).length} prompts` },
-      { id: "interview", ico: "mic", name: "Interview", cnt: `Mock timer · ${(DSA.BQ || []).length} stories` },
+      { id: "lab", ico: "design", name: "System design", cnt: `6 labs · 80 chapters · 10 prompts` },
+      { id: "interview", ico: "mic", name: "Interview", cnt: `Mock interview · ${(DSA.BQ || []).length} stories` },
       { id: "viz", ico: "viz", name: "Visualizer", cnt: "Sorting" },
       { id: "plan", ico: "plan", name: "12-week plan", cnt: `${(DSA.WEEKS || []).length} weeks` }
     ];
@@ -204,24 +204,7 @@
     </div>`;
     wireBack(host);
     host.querySelectorAll("[data-lid]").forEach((b) => {
-      b.onclick = () => {
-        const l = DSA.LESSONS.find((x) => x.id === b.dataset.lid);
-        AC.openModal(`<div class="stack-lg">
-          <div class="modal-hdr">
-            <div class="title">${AC.esc(l.title)}</div>
-            <button class="modal-close" id="m-x"></button>
-          </div>
-          <div class="study-body">${mdToHtml(l.body)}</div>
-          <button class="btn primary block" id="l-done">Mark as done</button>
-        </div>`, (m) => {
-          m.querySelector("#m-x").onclick = AC.closeModal;
-          m.querySelector("#l-done").onclick = () => {
-            rewardToast(AC.State.markStudyDone("lesson", l.id), l.title);
-            AC.closeModal();
-            viewLessons(host);
-          };
-        });
-      };
+      b.onclick = () => AC.World.open(host, "lesson:" + b.dataset.lid, () => viewLessons(host));
     });
   }
 
@@ -255,47 +238,7 @@
       host.querySelector("#g-q").oninput = (e) => { q = e.target.value; draw(); };
       host.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { course = b.dataset.c; draw(); }));
       host.querySelectorAll("[data-gid]").forEach((b) => {
-        b.onclick = () => {
-          const g = DSA.GUIDE.find((x) => x.id === b.dataset.gid);
-          let stepIdx = 0;
-          const steps = g.steps || [];
-          function renderStep() {
-            const st = steps[stepIdx] || { t: g.title, x: g.sub || "" };
-            AC.openModal(`<div class="stack-lg">
-              <div class="modal-hdr">
-                <div>
-                  <div class="title">${AC.esc(g.title)}</div>
-                  <div class="small faint">Step ${stepIdx + 1} / ${Math.max(1, steps.length)} · ${AC.esc(st.k || "Concept")}</div>
-                </div>
-                <button class="modal-close" id="m-x"></button>
-              </div>
-              <div class="card">
-                <div class="strong mb-8">${AC.esc(st.t || "")}</div>
-                <div class="study-body">${mdToHtml(st.x || "")}</div>
-                ${st.n ? `<div class="note small mt-8">${AC.esc(Array.isArray(st.n) ? st.n[1] : st.n)}</div>` : ""}
-              </div>
-              <div class="action-grid-2">
-                <button class="btn sm block" id="gs-prev" ${stepIdx === 0 ? "disabled" : ""}>Back</button>
-                ${stepIdx < steps.length - 1
-                  ? `<button class="btn primary sm block" id="gs-next">Next</button>`
-                  : `<button class="btn primary sm block" id="gs-done">Finish</button>`}
-              </div>
-            </div>`, (m) => {
-              m.querySelector("#m-x").onclick = AC.closeModal;
-              const prev = m.querySelector("#gs-prev");
-              if (prev) prev.onclick = () => { stepIdx--; renderStep(); };
-              const next = m.querySelector("#gs-next");
-              if (next) next.onclick = () => { stepIdx++; renderStep(); };
-              const done = m.querySelector("#gs-done");
-              if (done) done.onclick = () => {
-                rewardToast(AC.State.markStudyDone("guide", g.id), g.title);
-                AC.closeModal();
-                draw();
-              };
-            });
-          }
-          renderStep();
-        };
+        b.onclick = () => AC.World.open(host, "chapter:" + b.dataset.gid, draw);
       });
     }
     draw();
@@ -414,13 +357,14 @@
     function draw() {
       let body = "";
       if (tab === "map") {
-        body = (DSA.PATTERN_MAP || []).map((p) => `<div class="card">
+        body = (DSA.PATTERN_MAP || []).map((p) => `<div class="card" data-pat="${AC.esc(p.id)}">
           <div class="row between">
             <b class="strong">${AC.esc(p.short || p.id)}</b>
             <span class="pill-badge">${AC.esc(p.cost)}</span>
           </div>
           <div class="small faint">Clue: ${AC.esc(p.clue)}</div>
           <div class="small muted mt-8">${AC.esc(p.idea)}</div>
+          <button class="btn sm block mt-12" data-go="${AC.esc(p.id)}">Learn it: spot, build, cost</button>
         </div>`).join("");
       } else if (tab === "picker") {
         body = (DSA.PICKER || []).map((q, i) => `<div class="card">
@@ -456,6 +400,7 @@
       </div>`;
       wireBack(host);
       host.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
+      host.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => AC.World.open(host, "pattern:" + b.dataset.go, draw)));
     }
     draw();
   }
@@ -478,8 +423,7 @@
     wireBack(host);
     host.querySelectorAll("[data-sid]").forEach((b) => {
       b.onclick = () => {
-        const s = DSA.SQL_EX.find((x) => x.id === b.dataset.sid);
-        openSqlModal(s, () => viewSql(host));
+        if (!AC.World.open(host, "sql:" + b.dataset.sid, () => viewSql(host))) openSqlModal(DSA.SQL_EX.find((x) => x.id === b.dataset.sid), () => viewSql(host));
       };
     });
   }
@@ -554,132 +498,181 @@
   }
 
   // 9. SYSTEM DESIGN LABS (6) & PROMPTS (10)
+  const SD_REL = {
+    url: ["url-shortener", "unique-ids", "caching"], feed: ["news-feed", "social-graph", "caching"], chat: ["chat-system", "realtime", "presence"],
+    rate: ["rate-limiting", "distributed-counter"], typeahead: ["autocomplete", "inverted-index"], storage: ["file-sync", "files-media"],
+    notify: ["notifications", "message-queues", "timeouts-retries"], video: ["video-platform", "cdn", "files-media"], ride: ["proximity-rides", "realtime"], crawler: ["web-crawler", "bloom-filter", "message-queues"]
+  };
+  const SD_LAB = { url: "url-shortener", rate: "rate-limiter" };
   function viewLab(host) {
-    const S = AC.State.get();
+    const S = AC.State.get(), W = AC.World, me = () => viewLab(host);
+    const sd = (DSA.GUIDE || []).filter((g) => g.course === "sd"), groups = [...new Set(sd.map((g) => g.group))];
+    const topics = (DSA.TOPICS || []).filter((t) => t.group === "System design");
+    const row = (attr, title, sub, done, ico) => `<button class="item" ${attr}><span class="ico-box">${AC.ico(ico, 20)}</span><span class="grow"><span class="strong" style="display:block">${done ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(title)}</span><span class="small faint" style="display:block">${sub}</span></span>${AC.ico("chev", 16)}</button>`;
+    const chDone = sd.filter((g) => S.doneGuide[g.id]).length;
     host.innerHTML = `<div class="screen-pad">
       ${backHeader("System design")}
-      <div class="section-title">Design labs</div>
-      ${(DSA.LAB || []).map((l) => `<button class="list-item" data-lab="${AC.esc(l.id)}">
-        <div>
-          <div class="li-title">${S.doneLabs[l.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(l.title)}</div>
-          <div class="li-sub">${AC.esc(l.diff)} · ${(l.palette || []).length} components</div>
-        </div>
-        <span class="chev">${AC.ico("chev", 16)}</span>
-      </button>`).join("")}
-      <div class="mt-8 section-title">Practice prompts</div>
-      ${(DSA.SD_PROMPTS || []).map((p) => `<button class="list-item" data-sdp="${AC.esc(p.id)}">
-        <div>
-          <div class="li-title">${AC.esc(p.title)}</div>
-          <div class="li-sub">${AC.esc(p.scale || p.ask || "").slice(0, 72)}…</div>
-        </div>
-        <span class="chev">${AC.ico("chev", 16)}</span>
-      </button>`).join("")}
+      <div class="stat-grid">
+        <div class="stat"><b>${(DSA.LAB || []).filter((l) => S.doneLabs[l.id]).length}<small>/${(DSA.LAB || []).length}</small></b><span>labs passed</span></div>
+        <div class="stat"><b>${chDone}<small>/${sd.length}</small></b><span>chapters</span></div>
+        <div class="stat"><b>${(DSA.SD_PROMPTS || []).filter((p) => S.doneLabs["sdp:" + p.id]).length}<small>/${(DSA.SD_PROMPTS || []).length}</small></b><span>prompts</span></div>
+      </div>
+      <div class="sec-label">Start here</div>
+      <div class="list">
+        ${row(`data-open="custom:sd-steps"`, "The seven steps of a design interview", "What to cover, in order, with a checklist per step", (S.doneMisc || {})["custom:sd-steps"], "learn")}
+        ${topics.slice(0, 2).map((t) => row(`data-open="topic:${AC.esc(t.id)}"`, t.title, `Deep dive · ${Math.max(3, Math.round(t.body.length / 450))} min read with questions`, S.doneTopics[t.id], "topics")).join("")}
+      </div>
+      <div class="sec-label">Design labs · build it and load-test it</div>
+      <div class="small muted mb-8">You place the components, size them, and a simulator runs an hour of traffic through your design and tells you what broke and why.</div>
+      <div class="list">
+        ${(DSA.LAB || []).map((l) => row(`data-lab="${AC.esc(l.id)}"`, l.title, `${AC.esc(l.diff)} · ${l.flows.length} request types · ${l.suites.length} load tests · ${l.mutations.length} failure rounds`, S.doneLabs[l.id], "design")).join("")}
+      </div>
+      <div class="sec-label">Interview prompts · talk it through</div>
+      <div class="list">
+        ${(DSA.SD_PROMPTS || []).map((p) => row(`data-sdp="${AC.esc(p.id)}"`, p.title, `${p.keys.length} points to hit · ${(SD_REL[p.id] || []).length} worked chapters`, S.doneLabs["sdp:" + p.id], "mic")).join("")}
+      </div>
+      <div class="sec-label">Chapters · ${sd.length} animated walkthroughs</div>
+      ${groups.map((g) => { const list = sd.filter((x) => x.group === g), dn = list.filter((x) => S.doneGuide[x.id]).length;
+        return `<details class="card lab-group"><summary><span class="strong">${AC.esc(g)}</span><span class="small faint num">${dn}/${list.length}</span></summary><div class="list mt-12">${list.map((c) => row(`data-open="chapter:${AC.esc(c.id)}"`, c.title, `${c.steps.length} steps · ${c.mins || 5} min · ${AC.esc((c.sub || "").slice(0, 60))}`, S.doneGuide[c.id], "play")).join("")}</div></details>`; }).join("")}
+      <div class="sec-label">Deep dives · ${topics.length} long reads</div>
+      <div class="list">${topics.slice(2).map((t) => row(`data-open="topic:${AC.esc(t.id)}"`, t.title, `${Math.max(3, Math.round(t.body.length / 450))} min read with questions`, S.doneTopics[t.id], "topics")).join("")}</div>
     </div>`;
     wireBack(host);
-    host.querySelectorAll("[data-lab]").forEach((b) => {
-      b.onclick = () => {
-        const l = DSA.LAB.find((x) => x.id === b.dataset.lab);
-        AC.openModal(`<div class="stack-lg">
-          <div class="modal-hdr">
-            <div class="title">${AC.esc(l.title)}</div>
-            <button class="modal-close" id="m-x"></button>
-          </div>
-          <div class="study-body">${mdToHtml(l.brief || l.ask)}</div>
-          <div class="card">
-            <div class="eyebrow mb-8">Components</div>
-            <div class="row wrap">${(l.palette || []).map((n) => `<span class="pill-badge">${AC.esc(n.toUpperCase())}</span>`).join("")}</div>
-          </div>
-          <button class="btn primary block" id="lab-done">Mark as done</button>
-        </div>`, (m) => {
-          m.querySelector("#m-x").onclick = AC.closeModal;
-          m.querySelector("#lab-done").onclick = () => { rewardToast(AC.State.markStudyDone("lab", l.id), l.title); AC.closeModal(); viewLab(host); };
-        });
-      };
-    });
-    host.querySelectorAll("[data-sdp]").forEach((b) => {
-      b.onclick = () => {
-        const p = DSA.SD_PROMPTS.find((x) => x.id === b.dataset.sdp);
-        AC.openModal(`<div class="stack-lg">
-          <div class="modal-hdr">
-            <div class="title">${AC.esc(p.title)}</div>
-            <button class="modal-close" id="m-x"></button>
-          </div>
-          <div class="study-body"><p>${AC.esc(p.ask)}</p><p><b>Scale:</b> ${AC.esc(p.scale || "")}</p>
-            <h3>Key talking points</h3>${(p.keys || []).map((k) => `<p>• ${AC.esc(k)}</p>`).join("")}
-          </div>
-          <button class="btn primary block" id="sdp-done">Mark as practiced</button>
-        </div>`, (m) => {
-          m.querySelector("#m-x").onclick = AC.closeModal;
-          m.querySelector("#sdp-done").onclick = () => { rewardToast(AC.State.markStudyDone("lab", "sdp:" + p.id), p.title); AC.closeModal(); };
-        });
-      };
-    });
+    host.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { if (!W.open(host, b.dataset.open, me)) AC.toast("Not available"); }));
+    host.querySelectorAll("[data-lab]").forEach((b) => (b.onclick = () => { AC.Audio.click(); AC.Lab.play(host, DSA.LAB.find((x) => x.id === b.dataset.lab), me); }));
+    host.querySelectorAll("[data-sdp]").forEach((b) => (b.onclick = () => { AC.Audio.click(); sdPrompt(host, DSA.SD_PROMPTS.find((x) => x.id === b.dataset.sdp), me); }));
+  }
+
+  /* One prompt as a seven-step worksheet: think first, then compare with what an interviewer listens for. */
+  function sdPrompt(host, p, back) {
+    const S = AC.State.get(), steps = DSA.SD_STEPS || [], rel = (SD_REL[p.id] || []).map((id) => AC.World.findNode("chapter:" + id)).filter(Boolean), lab = (DSA.LAB || []).find((l) => l.id === SD_LAB[p.id]);
+    const ticks = {}; let shown = false;
+    const draw = () => {
+      const total = steps.reduce((a, s) => a + s[3].length, 0), got = Object.keys(ticks).filter((k) => ticks[k]).length;
+      AC.UI.frame(host, { onExit: back, progress: got / total, count: `${got}/${total}`, body: `<div class="eyebrow">Design prompt</div><h1 class="title mt-8">${AC.esc(p.title)}</h1>
+        <div class="study-body mt-12"><p>${AC.esc(p.ask)}</p></div>
+        <div class="note small mt-12"><b>Scale:</b> ${AC.esc(p.scale || "")}</div>
+        <div class="small muted mt-12">Answer out loud or on paper, one step at a time, as you would in the room. Tick a line only when you have actually said it.</div>
+        ${steps.map((s, i) => `<div class="card mt-12"><div class="strong">${AC.esc(s[1])}</div><div class="small muted mt-8">${AC.esc(s[2])}</div>
+          ${s[3].map((c, j) => `<label class="tick"><input type="checkbox" data-tick="${i}:${j}" ${ticks[i + ":" + j] ? "checked" : ""}><span>${AC.esc(c)}</span></label>`).join("")}</div>`).join("")}
+        <div class="sec-label">What an interviewer listens for</div>
+        ${shown ? `<ol class="lab-rules">${p.keys.map((k) => `<li>${AC.inline(k)}</li>`).join("")}</ol><div class="small faint">Count how many of these you raised without being prompted. Anything you missed is worth a chapter below.</div>` : `<button class="btn block" id="sdp-show">Show the ${p.keys.length} points (after you have tried)</button>`}
+        ${rel.length || lab ? `<div class="sec-label">Learn the parts</div><div class="list">
+          ${rel.map((n) => `<button class="item" data-ch="${AC.esc(n.id)}"><span class="ico-box">${AC.ico("play", 20)}</span><span class="grow"><span class="strong" style="display:block">${AC.esc(n.title)}</span><span class="small faint">${AC.esc(n.sub)}</span></span>${AC.ico("chev", 16)}</button>`).join("")}
+          ${lab ? `<button class="item" id="sdp-lab"><span class="ico-box">${AC.ico("design", 20)}</span><span class="grow"><span class="strong" style="display:block">Build it in the lab</span><span class="small faint">Size it and run it against simulated traffic</span></span>${AC.ico("chev", 16)}</button>` : ""}</div>` : ""}`,
+        foot: `<button class="btn primary block" id="sdp-quiz">Quiz me on this design</button>` });
+      host.querySelectorAll("[data-tick]").forEach((c) => (c.onchange = () => { ticks[c.dataset.tick] = c.checked; const n = Object.keys(ticks).filter((k) => ticks[k]).length; host.querySelector(".session-top .bar i").style.width = Math.max(4, Math.round((n / total) * 100)) + "%"; host.querySelector(".session-top .count").textContent = `${n}/${total}`; if (n === total && !S.doneLabs["sdp:" + p.id]) rewardToast(AC.State.markStudyDone("lab", "sdp:" + p.id), p.title); }));
+      const sh = host.querySelector("#sdp-show"); if (sh) sh.onclick = () => { const y = host.querySelector(".session-body").scrollTop; shown = true; draw(); host.querySelector(".session-body").scrollTop = y; };
+      host.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => AC.World.open(host, b.dataset.ch, draw)));
+      const lb = host.querySelector("#sdp-lab"); if (lb) lb.onclick = () => AC.Lab.play(host, lab, draw);
+      host.querySelector("#sdp-quiz").onclick = () => AC.World.open(host, "custom:sd-" + p.id, draw);
+    };
+    draw();
   }
 
   // 10. MOCK INTERVIEW (UMPIRE) & STORY BANK (32 Behavioral Qs)
   function viewInterview(host) {
-    const S = AC.State.get();
-    let secs = 45 * 60, timerId = null, running = false;
-    function fmt(n) { return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); }
+    const S = AC.State.get(), me = () => viewInterview(host), W = AC.World;
+    S.stories = S.stories || {}; S.mocks = S.mocks || [];
+    const themes = DSA.THEMES || [], filled = (i) => { const st = S.stories[i]; return st && ["s", "t", "a", "r"].every((k) => (st[k] || "").trim().length > 10); };
+    const row = (attr, title, sub, done, ico) => `<button class="item" ${attr}><span class="ico-box">${AC.ico(ico, 20)}</span><span class="grow"><span class="strong" style="display:block">${done ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(title)}</span><span class="small faint" style="display:block">${sub}</span></span>${AC.ico("chev", 16)}</button>`;
+    const avg = S.mocks.length ? (S.mocks.reduce((a, m) => a + m.score, 0) / S.mocks.length).toFixed(1) : "-";
     host.innerHTML = `<div class="screen-pad">
       ${backHeader("Interview")}
-      <div class="center stack card">
-        <div class="eyebrow">Mock interview</div>
-        <div class="timer" id="iv-clock">${fmt(secs)}</div>
-        <div class="action-grid-2">
-          <button class="btn primary sm block" id="iv-toggle">Start 45 min</button>
-          <button class="btn sm block" id="iv-pick">Random problem</button>
-        </div>
-        <div class="row wrap mt-8">
-          ${(DSA.UMPIRE || []).map((u) => `<span class="pill-badge">${AC.esc(u.key)} · ${AC.esc(u.title)}</span>`).join("")}
-        </div>
+      <div class="stat-grid">
+        <div class="stat"><b>${S.mocks.length}</b><span>mock interviews</span></div>
+        <div class="stat"><b>${avg}<small>/5</small></b><span>average self-score</span></div>
+        <div class="stat"><b>${(DSA.BQ || []).filter((q, i) => filled(i)).length}<small>/${(DSA.BQ || []).length}</small></b><span>stories written</span></div>
       </div>
-      <div class="section-title">Behavioral stories</div>
+      <div class="sec-label">Mock coding interview · 45 minutes</div>
+      <div class="card">
+        <div class="small muted">One problem, six timed phases. Each phase shows what the interviewer says and what you should be saying. You write and run the code, then score yourself on the rubric.</div>
+        <div class="chip-row mt-12" id="iv-diff">${["Easy", "Medium", "Hard"].map((d, i) => `<button class="${i === 0 ? "active" : ""}" data-d="${d}">${d}</button>`).join("")}</div>
+        <button class="btn primary block mt-12" id="iv-start">Start a mock interview</button>
+        ${S.mocks.length ? `<div class="small faint mt-12">Last: ${AC.esc(S.mocks[S.mocks.length - 1].title)} · ${S.mocks[S.mocks.length - 1].score}/5 · ${S.mocks[S.mocks.length - 1].mins} min</div>` : ""}
+      </div>
+      <div class="sec-label">Learn the method</div>
       <div class="list">
-        ${(DSA.BQ || []).map((bq, i) => `<button class="list-item" data-bq="${i}">
-          <div>
-            <div class="li-title">${S.doneStories["bq" + i] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(bq[1])}</div>
-            <div class="li-sub">${AC.esc(bq[0])}</div>
-          </div>
-          <span class="chev">${AC.ico("chev", 16)}</span>
-        </button>`).join("")}
+        ${[["custom:umpire", "UMPIRE: six steps for any problem"], ["custom:phases", "A 45-minute interview, minute by minute"], ["custom:unfreeze", "When you freeze"], ["custom:themes", "Behavioural themes"]].map(([id, t]) => { const n = W.findNode(id); return n ? row(`data-open="${id}"`, n.title, AC.esc(n.sub), (S.doneMisc || {})[id], "learn") : ""; }).join("")}
       </div>
+      <div class="sec-label">Behavioural stories · write them before the interview</div>
+      <div class="small muted mb-8">Each answer is a two-minute story: Situation, Task, Action, Result. Write it once here and rehearse it; one good story usually answers several questions.</div>
+      ${themes.map((t) => { const qs = (DSA.BQ || []).map((q, i) => [q, i]).filter(([q]) => q[0] === t[0]); if (!qs.length) return "";
+        return `<details class="card lab-group"><summary><span><span class="strong">${AC.esc(t[1])}</span><span class="small faint" style="display:block">${AC.esc(t[2])}</span></span><span class="small faint num">${qs.filter(([q, i]) => filled(i)).length}/${qs.length}</span></summary><div class="list mt-12">${qs.map(([q, i]) => row(`data-bq="${i}"`, q[1], filled(i) ? "Written · tap to rehearse" : "Not written yet", filled(i), "mic")).join("")}</div></details>`; }).join("")}
     </div>`;
     wireBack(host);
-    host.querySelector("#iv-toggle").onclick = (e) => {
-      running = !running;
-      e.target.textContent = running ? "Pause" : "Resume";
-      if (running) {
-        timerId = setInterval(() => {
-          secs = Math.max(0, secs - 1);
-          const el = host.querySelector("#iv-clock");
-          if (el) el.textContent = fmt(secs);
-          else clearInterval(timerId);
-        }, 1000);
-      } else clearInterval(timerId);
-    };
-    host.querySelector("#iv-pick").onclick = () => {
-      const p = DSA.PROBLEMS[Math.floor(Math.random() * DSA.PROBLEMS.length)];
-      openProblemModal(p);
-    };
-    host.querySelectorAll("[data-bq]").forEach((b) => {
-      b.onclick = () => {
-        const i = Number(b.dataset.bq);
-        const bq = DSA.BQ[i];
-        AC.openModal(`<div class="stack-lg">
-          <div class="modal-hdr">
-            <span class="pill-badge">${AC.esc(bq[0])}</span>
-            <button class="modal-close" id="m-x"></button>
-          </div>
-          <div class="title">${AC.esc(bq[1])}</div>
-          <textarea class="search-input story" placeholder="Situation → Task → Action → Result…"></textarea>
-          <button class="btn primary block" id="bq-done">Save story</button>
-        </div>`, (m) => {
-          m.querySelector("#m-x").onclick = AC.closeModal;
-          m.querySelector("#bq-done").onclick = () => { rewardToast(AC.State.markStudyDone("story", "bq" + i), "STAR Story"); AC.closeModal(); viewInterview(host); };
-        });
+    let diff = "Easy";
+    host.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { diff = b.dataset.d; host.querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("active", x === b)); }));
+    host.querySelector("#iv-start").onclick = () => { AC.Audio.click(); const pool = DSA.PROBLEMS.filter((p) => p.diff === diff && p.core); mock(host, pool[Math.floor(Math.random() * pool.length)] || DSA.PROBLEMS[0], me); };
+    host.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => W.open(host, b.dataset.open, me)));
+    host.querySelectorAll("[data-bq]").forEach((b) => (b.onclick = () => { AC.Audio.click(); story(host, Number(b.dataset.bq), me); }));
+  }
+
+  /* Timed mock interview: six phases, the interviewer's lines, the candidate's script, then the rubric. */
+  function mock(host, p, back) {
+    const S = AC.State.get(), PH = DSA.INTERVIEW_PHASES || [], t0 = Date.now();
+    let at = 0, phaseStart = Date.now(), timer = null, stuck = false, solved = false;
+    const fmt = (n) => (n < 0 ? "-" : "") + Math.floor(Math.abs(n) / 60) + ":" + String(Math.abs(n) % 60).padStart(2, "0");
+    const stop = () => clearInterval(timer);
+    const leave = () => { stop(); back(); };
+    const tick = () => { const c = host.querySelector("#mk-clock"), t = host.querySelector("#mk-total"); if (!c) return stop(); const left = PH[at].min * 60 - Math.round((Date.now() - phaseStart) / 1000); c.textContent = fmt(left); c.classList.toggle("lab-over", left < 0); t.textContent = fmt(Math.round((Date.now() - t0) / 1000)) + " of 45:00"; };
+    function phase() {
+      const ph = PH[at];
+      AC.UI.frame(host, { onExit: leave, progress: at / PH.length, count: `${at + 1}/${PH.length}`, body: `<div class="row between"><div class="eyebrow">Phase ${at + 1} · ${AC.esc(ph.key)} · ${ph.min} min</div><div class="small faint num" id="mk-total"></div></div>
+        <div class="row between mt-8"><h1 class="title">${AC.esc(ph.title)}</h1><div class="timer" id="mk-clock"></div></div>
+        <details class="card mt-12" ${at < 2 ? "open" : ""}><summary class="strong">${AC.esc(p.title)} <span class="small diff-${p.diff}">${p.diff}</span></summary><div class="study-body mt-12">${mdToHtml(p.text || "")}</div>${at < 2 && p.spec && p.spec.tests ? "" : ""}</details>
+        <div class="sec-label">The interviewer says</div>
+        ${ph.interviewer.map((q) => `<div class="note mb-8">"${AC.esc(q)}"</div>`).join("")}
+        <div class="sec-label">What you should be doing</div>
+        <div class="study-body"><p>${AC.esc(ph.say)}</p></div>
+        ${/implement/i.test(ph.title) || ph.key === "I" ? `<button class="btn block mt-12" id="mk-code">${solved ? "✓ Tests passed · open the editor again" : "Open the editor and run the tests"}</button>` : ""}
+        <button class="btn sm block mt-12" id="mk-stuck">I am stuck</button>
+        ${stuck ? `<div class="card mt-12">${(DSA.UNFREEZE || []).map((u, i) => `<div class="mt-8"><b>${i + 1}. ${AC.esc(u[0])}</b><div class="small muted">${AC.esc(u[1])}</div></div>`).join("")}</div>` : ""}`,
+        foot: `<button class="btn primary block" id="mk-next">${at < PH.length - 1 ? "Next phase: " + AC.esc(PH[at + 1].title) : "Finish and score myself"}</button>` });
+      stop(); timer = setInterval(tick, 1000); tick();
+      const c = host.querySelector("#mk-code"); if (c) c.onclick = () => openProblemModal(p, () => { solved = true; });
+      host.querySelector("#mk-stuck").onclick = () => { stuck = !stuck; const keep = phaseStart; phase(); phaseStart = keep; tick(); };
+      host.querySelector("#mk-next").onclick = () => { AC.Audio.click(); if (at < PH.length - 1) { at++; phaseStart = Date.now(); stuck = false; phase(); } else rubric(); };
+    }
+    function rubric() {
+      stop(); const mins = Math.max(1, Math.round((Date.now() - t0) / 60000)), R = DSA.RUBRIC || [];
+      AC.UI.frame(host, { onExit: back, body: `<div class="eyebrow">Score yourself</div><h1 class="title mt-8">${AC.esc(p.title)}</h1>
+        <div class="small muted mt-8">${mins} min used${solved ? " · tests passed" : " · tests not passed"}. Tick only what was true. This is the sheet a real interviewer fills in.</div>
+        ${R.map((r, i) => `<label class="tick card"><input type="checkbox" data-r="${i}"><span><b>${AC.esc(r[1])}</b><span class="small muted" style="display:block">${AC.esc(r[2])}</span></span></label>`).join("")}`,
+        foot: `<button class="btn primary block" id="mk-save">Save the result</button>` });
+      host.querySelector("#mk-save").onclick = () => {
+        const got = [...host.querySelectorAll("[data-r]")].filter((c) => c.checked).map((c) => Number(c.dataset.r)), miss = R.filter((r, i) => !got.includes(i));
+        S.mocks.push({ title: p.title, id: p.id, score: got.length, mins, solved, at: Date.now() }); if (S.mocks.length > 50) S.mocks.shift();
+        AC.State.addRewards({ xp: 20 + got.length * 6 }); AC.State.save(); AC.updateHud();
+        AC.UI.celebrate(host, { title: `${got.length} of ${R.length}`, sub: miss.length ? "Work on next time: " + miss.map((r) => r[1].toLowerCase()).join(", ") : "A clean interview. Try a harder problem.", rewards: [{ label: "XP", value: "+" + (20 + got.length * 6) }, { label: "Time", value: mins + " min" }], onDone: () => { AC.UI.leave(); back(); } });
       };
-    });
+    }
+    phase();
+  }
+
+  /* STAR story builder: four parts, a speaking-time estimate and the delivery checklist. */
+  function story(host, i, back) {
+    const S = AC.State.get(), q = DSA.BQ[i], th = (DSA.THEMES || []).find((t) => t[0] === q[0]) || [], st = (S.stories[i] = S.stories[i] || { s: "", t: "", a: "", r: "", ok: {} });
+    st.ok = st.ok || {};
+    const PARTS = [["s", "Situation", "Where and when, in one or two sentences. Under 30 seconds.", 2], ["t", "Task", "What you were responsible for. One sentence.", 2], ["a", "Action", "What you did, step by step. Say \"I\", not \"we\". This is most of the story.", 5], ["r", "Result", "What changed, with a number if you have one, and what you learned.", 3]];
+    const same = (DSA.BQ || []).map((x, k) => [x, k]).filter(([x, k]) => x[0] === q[0] && k !== i);
+    const words = () => PARTS.reduce((a, p) => a + (st[p[0]] || "").trim().split(/\s+/).filter(Boolean).length, 0);
+    const meter = () => { const w = words(), sec = Math.round((w / 140) * 60); return `${w} words · about ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} spoken · aim for 2:00`; };
+    AC.UI.frame(host, { onExit: () => { AC.State.save(); back(); }, body: `<div class="eyebrow">${AC.esc(th[1] || "Story")}</div><h1 class="title mt-8">${AC.esc(q[1])}</h1>
+      ${th[2] ? `<div class="note small mt-12">They want: ${AC.esc(th[2])}</div>` : ""}
+      ${PARTS.map((p) => `<div class="mt-16"><div class="strong">${p[1]}</div><div class="small muted">${p[2]}</div><textarea class="search-input story mt-8" rows="${p[3]}" data-part="${p[0]}">${AC.esc(st[p[0]] || "")}</textarea></div>`).join("")}
+      <div class="small faint mt-12 num" id="st-meter">${meter()}</div>
+      <div class="sec-label">Say it out loud once, then check</div>
+      ${(DSA.STORY_CHECK || []).map((c, k) => `<label class="tick"><input type="checkbox" data-ok="${k}" ${st.ok[k] ? "checked" : ""}><span>${AC.esc(c)}</span></label>`).join("")}
+      ${same.length ? `<div class="sec-label">The same story can answer</div><ul class="lab-rules">${same.map(([x]) => `<li>${AC.esc(x[1])}</li>`).join("")}</ul>` : ""}`,
+      foot: `<button class="btn primary block" id="st-save">Save story</button>` });
+    host.querySelectorAll("[data-part]").forEach((t) => (t.oninput = () => { st[t.dataset.part] = t.value; host.querySelector("#st-meter").textContent = meter(); }));
+    host.querySelectorAll("[data-ok]").forEach((c) => (c.onchange = () => { st.ok[c.dataset.ok] = c.checked; }));
+    host.querySelector("#st-save").onclick = () => {
+      AC.State.save();
+      if (PARTS.every((p) => (st[p[0]] || "").trim().length > 10)) { if (!S.doneStories["bq" + i]) rewardToast(AC.State.markStudyDone("story", "bq" + i), "Story"); else AC.toast("Saved"); AC.UI.leave(); back(); }
+      else AC.toast("Saved. Fill in all four parts to finish it.");
+    };
   }
 
   // 11. ALGORITHM VISUALIZER (Live Sorting Arena)
@@ -740,19 +733,32 @@
 
   // 12. 12-WEEK CAMPAIGN STUDY PLAN
   function viewPlan(host) {
+    const S = AC.State.get(); S.planTicks = S.planTicks || {};
+    const byTitle = {}; (DSA.PROBLEMS || []).forEach((p) => (byTitle[p.title.toLowerCase()] = p));
+    const prob = (it) => /^Solve: /.test(it) ? byTitle[it.slice(7).trim().toLowerCase()] : null;
+    const isDone = (w, k) => { const p = prob(w.items[k]); return p ? !!S.doneProblems[p.id] : !!S.planTicks[w.n + ":" + k]; };
+    const weeks = DSA.WEEKS || [], cur = weeks.find((w) => !w.items.every((it, k) => isDone(w, k))) || weeks[weeks.length - 1];
     let phase = null;
+    const all = weeks.reduce((a, w) => a + w.items.length, 0), got = weeks.reduce((a, w) => a + w.items.filter((it, k) => isDone(w, k)).length, 0);
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("12-week plan")}
-      ${(DSA.WEEKS || []).map((w, i) => {
-        const hdr = w.phase !== phase ? `<div class="eyebrow mt-8">${AC.esc(w.phase || "")}</div>` : "";
-        phase = w.phase;
-        return `${hdr}<details class="card">
-          <summary class="row"><span class="node">${w.n || i + 1}</span><span class="grow"><span class="item-title">${AC.esc(w.title || "")}</span><div class="small muted">${AC.esc(w.goal || "")}</div></span></summary>
-          <div class="stack mt-16">${(w.items || []).map((it) => `<div class="small">• ${AC.esc(it)}</div>`).join("")}</div>
+      ${backHeader("12-week plan", `${got}/${all}`)}
+      <div class="bar thick"><i style="width:${Math.max(2, Math.round((got / all) * 100))}%"></i></div>
+      <div class="small muted mt-8">You are on week ${cur.n}. Problems tick themselves when you pass their tests; tick the practice tasks yourself.</div>
+      ${weeks.map((w) => {
+        const hdr = w.phase !== phase ? `<div class="sec-label">${AC.esc(w.phase || "")}</div>` : ""; phase = w.phase;
+        const dn = w.items.filter((it, k) => isDone(w, k)).length;
+        return `${hdr}<details class="card lab-group mb-8" ${w === cur ? "open" : ""}>
+          <summary><span class="row"><span class="node ${dn === w.items.length ? "done" : ""}">${w.n}</span><span><span class="strong" style="display:block">${AC.esc(w.title || "")}</span><span class="small muted">${AC.esc(w.goal || "")}</span></span></span><span class="small faint num">${dn}/${w.items.length}</span></summary>
+          ${(w.tools || []).length ? `<div class="row wrap mt-12" style="gap:6px">${w.tools.map((t) => `<span class="pill-badge"><code>${AC.esc(t)}</code></span>`).join("")}</div>` : ""}
+          ${w.items.map((it, k) => { const p = prob(it); return p
+            ? `<button class="item mt-8" data-pp="${AC.esc(p.id)}"><span class="ico-box">${AC.ico("code", 20)}</span><span class="grow"><span class="strong" style="display:block">${isDone(w, k) ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(p.title)}</span><span class="small faint">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span> · real tests</span></span>${AC.ico("chev", 16)}</button>`
+            : `<label class="tick"><input type="checkbox" data-pt="${w.n}:${k}" ${isDone(w, k) ? "checked" : ""}><span>${AC.esc(it)}</span></label>`; }).join("")}
         </details>`;
       }).join("")}
     </div>`;
     wireBack(host);
+    host.querySelectorAll("[data-pt]").forEach((c) => (c.onchange = () => { S.planTicks[c.dataset.pt] = c.checked; AC.State.save(); }));
+    host.querySelectorAll("[data-pp]").forEach((b) => (b.onclick = () => openProblemModal(DSA.PROBLEMS.find((p) => p.id === b.dataset.pp), () => viewPlan(host))));
   }
 
   AC.Codex = { renderCodex, openProblemModal, openSqlModal };

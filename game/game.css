@@ -385,3 +385,45 @@ button.kv { width: 100%; text-align: left; background: none; border: 0; color: i
 .badge.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .badge.on b { color: var(--ink); }
 .choice.mono { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- design lab ---------- */
+.mt-12 { margin-top: 12px; }
+.lab-tabs { position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
+.lab-stage { background: var(--surface); border-radius: var(--r-box); padding: 8px; margin: 12px 0; }
+.lab-svg { width: 100%; height: auto; display: block; }
+.lab-edge { stroke: var(--ink-3); stroke-width: 1.4; }
+.lab-arrow { fill: var(--ink-3); }
+.lab-node rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+.lab-node text { font: 700 10px var(--font); fill: var(--ink); text-anchor: middle; }
+.lab-node text.sub { font-weight: 500; font-size: 8.5px; fill: var(--ink-2); }
+.lab-node.sel rect { stroke: var(--ink); stroke-width: 2.2; }
+.lab-node.bad rect { stroke: var(--bad); fill: var(--bad-soft); }
+.lab-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: var(--t-sm); }
+.lab-f > span { color: var(--ink-2); flex-shrink: 0; }
+.lab-f select { min-width: 0; flex: 1; max-width: 68%; height: 40px; padding: 0 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+.stepper { display: inline-flex; align-items: center; gap: 12px; }
+.stepper button { width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font-size: 20px; font-weight: 700; }
+.stepper b { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+.lab-over { color: var(--bad-ink) !important; font-weight: 700; }
+.lab-rules { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.lab-fix, .lab-pass { border-radius: var(--r-box); padding: 16px; margin-top: 12px; }
+.lab-fix { background: var(--bad-soft); color: var(--bad-ink); }
+.lab-fix .strong { color: var(--bad-ink); }
+.lab-pass { background: var(--accent-soft); color: var(--accent-ink); }
+.lab-check { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+.lab-check .mark { width: 20px; flex-shrink: 0; font-weight: 700; }
+.lab-check.ok .mark { color: var(--accent-ink); }
+.lab-check.no .mark, .lab-check.no .why { color: var(--bad-ink); }
+.lab-check .why { margin-top: 4px; }
+.lab-load { display: grid; gap: 6px; margin: 12px 0 6px; }
+.lab-loadrow { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 8px; font-size: var(--t-xs); color: var(--ink-2); }
+.lab-loadrow .num { text-align: right; }
+.lab-group summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; }
+.lab-group summary::-webkit-details-marker { display: none; }
+.tick { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: var(--t-sm); }
+.tick input { width: 20px; height: 20px; flex-shrink: 0; margin: 1px 0 0; accent-color: var(--accent); }
+.center-msg { padding: 48px 0; text-align: center; }
+
+textarea.story { min-height: 0; height: auto; resize: vertical; line-height: 1.5; padding: 10px 12px; font-size: var(--t-sm); }
+label.tick.card { margin-top: 12px; }
+.lab-group summary > span:first-child { min-width: 0; }
