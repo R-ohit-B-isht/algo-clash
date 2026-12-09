@@ -310,6 +310,7 @@
     if (res.gems) rewards.push({ label: "Gems", value: "+" + res.gems });
     if (res.leveledUp) rewards.push({ label: "New level", value: String(state.level) });
     AC.UI.celebrate(host, { img: st === 3 ? "game/img/guide.svg" : "game/img/guide-think.svg", title: st === 3 ? "Perfect" : "Complete", sub: st === 3 ? n.title : `${n.title} · replay with no mistakes for 3 stars`, rewards, onDone: back });
+    if (AC.Next) AC.Next.offer(host, n, back);
   }
 
   /* ---------- chapter player ---------- */

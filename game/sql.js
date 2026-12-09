@@ -54,7 +54,8 @@
     const go = () => { const k = steps[at]; if (!k) return done(); ({ data, build, pipe, order, why })[k](); };
     const done = () => { const st = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1, S = AC.State.get(); S.stars = S.stars || {}; S.stars["sql:" + ex.id] = Math.max(S.stars["sql:" + ex.id] || 0, st);
       const res = AC.State.markStudyDone("sql", ex.id); AC.Audio.victory(); AC.updateHud();
-      AC.UI.celebrate(host, { title: st === 3 ? "Perfect" : "Complete", sub: ex.title, rewards: [{ label: "Stars", value: "★".repeat(st) + "☆".repeat(3 - st) }, { label: "XP earned", value: "+" + res.xp }], onDone: back }); };
+      AC.UI.celebrate(host, { title: st === 3 ? "Perfect" : "Complete", sub: ex.title, rewards: [{ label: "Stars", value: "★".repeat(st) + "☆".repeat(3 - st) }, { label: "XP earned", value: "+" + res.xp }], onDone: back });
+      if (AC.Next) AC.Next.offer(host, { type: "sql", id: "sql:" + ex.id, title: ex.title, ref: ex }, back); };
 
     async function data() {
       AC.UI.frame(host, Object.assign(chrome(), { body: `<div class="eyebrow">${esc((ex.group || "").replace(/^\d+\.\s*/, ""))} · ${esc(db.title || ex.db)} database</div><div class="title">${esc(ex.title)}</div>

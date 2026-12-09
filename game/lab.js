@@ -142,7 +142,8 @@
         <div class="sec-label">Reference design</div><div class="lab-stage">${diagram(R)}</div>
         <div class="tbl"><table><thead><tr><th>Component</th><th>Count</th><th>Settings</th></tr></thead><tbody>${R.nodes.filter((n) => n.kind !== "client").map((n) => `<tr><td>${esc(CAT[n.kind].name)}</td><td>${CAT[n.kind].unit ? n.n + " × " + esc((n.type || "").split(".")[1] || "") : "-"}</td><td>${L().optsFor(P, n.kind).filter((o) => o[2].length > 1).map((o) => { const c = o[2].find((x) => x[0] === n.opts[o[0]]); return esc(o[1]) + ": <b>" + esc(c ? c[1] : n.opts[o[0]]) + "</b>"; }).join("<br>") || "-"}</td></tr>`).join("")}</tbody></table></div>
         <div class="sec-label">Why each choice</div><div class="study-body">${AC.md(P.solution)}</div>
-        <button class="btn block mt-16" id="lab-loadref">Load this into the builder</button>`;
+        <button class="btn block mt-16" id="lab-loadref">Load this into the builder</button>
+        <button class="btn primary block mt-12 nx-offer" id="lab-next">${AC.ico("mic", 18)} The interviewer pushes back${AC.Next.depthOf("lab:" + P.id) ? ` <span class="num">${AC.Next.depthOf("lab:" + P.id).best}/${AC.Next.depthOf("lab:" + P.id).of} held</span>` : ""}</button>`;
     }
 
     function brk() {
@@ -195,6 +196,7 @@
       const gt = q("#lab-goto"); if (gt) gt.onclick = () => { tab = "build"; sel = gt.dataset.n && node(gt.dataset.n) ? gt.dataset.n : null; draw(); };
       const lr = q("#lab-loadref"); if (lr) lr.onclick = () => { d = clone(P.ref); d.nodes.forEach((x) => { if (!x.name) x.name = CAT[x.kind].name; }); sel = null; change(); tab = "build"; draw(); };
       const bk = q("#lab-brk"); if (bk) bk.onclick = breakRun;
+      const nq = q("#lab-next"); if (nq) nq.onclick = () => AC.Next.run(host, { items: AC.Next.forLab(P), key: "lab:" + P.id, title: P.title, back: () => { AC.UI.leave(); draw(); } });
     }
     draw();
   }

@@ -147,6 +147,7 @@
         <button class="modal-close" id="m-x"></button>
       </div>
       <button class="btn primary block" id="py-guided">${AC.State.get().doneProblems[p.id] ? "Solve again, guided" : "Solve it, guided"}</button>
+      <button class="btn block nx-offer" id="py-next">${AC.ico("mic", 18)} What the interviewer asks next${AC.Next.depthOf("solve:" + p.id) ? ` <span class="num">${AC.Next.depthOf("solve:" + p.id).best}/${AC.Next.depthOf("solve:" + p.id).of} held</span>` : ""}</button>
       <div class="study-body">${mdToHtml(p.text || "")}</div>
       ${tests.length ? `<div class="stack"><div class="sec-label">Tests it must pass</div>${tests.slice(0, 4).map((t) => `<div class="kv mono small"><span>${AC.esc(p.spec.fn)}(${AC.esc(AC.clip(t.args, 60))})</span><b>${AC.esc(AC.clip(t.expect, 40))}</b></div>`).join("")}</div>` : ""}
       ${p.judge_note ? `<div class="note small">${AC.inline(p.judge_note)}</div>` : ""}
@@ -162,6 +163,7 @@
       ${related.length ? `<div class="stack"><div class="sec-label">Similar problems</div>${related.map((x) => `<button class="kv" data-rel="${AC.esc(x.id)}"><span>${AC.esc(x.title)}</span><span class="diff-${x.diff}">${x.diff}</span></button>`).join("")}</div>` : ""}
     </div>`, (m) => {
       m.querySelector("#m-x").onclick = AC.closeModal;
+      m.querySelector("#py-next").onclick = () => { AC.closeModal(); const n = AC.World.solveNode(p); AC.Next.itemsFor(n).then((items) => AC.Next.run(host, { items, key: n.id, title: p.title, back: () => { AC.UI.leave(); AC.updateHud(); if (onSolved) onSolved(); } })); };
       m.querySelector("#py-guided").onclick = () => { AC.closeModal(); AC.World.playSolve(host, AC.World.solveNode(p), () => { AC.UI.leave(); AC.updateHud(); if (onSolved) onSolved(); }); };
       m.querySelectorAll("[data-rel]").forEach((b) => (b.onclick = () => { AC.closeModal(); openProblemModal(DSA.PROBLEMS.find((x) => x.id === b.dataset.rel), onSolved); }));
       const out = m.querySelector("#py-out");
@@ -563,7 +565,8 @@
         ${rel.length || lab ? `<div class="sec-label">Learn the parts</div><div class="list">
           ${rel.map((n) => `<button class="item" data-ch="${AC.esc(n.id)}"><span class="ico-box">${AC.ico("play", 20)}</span><span class="grow"><span class="strong" style="display:block">${AC.esc(n.title)}</span><span class="small faint">${AC.esc(n.sub)}</span></span>${AC.ico("chev", 16)}</button>`).join("")}
           ${lab ? `<button class="item" id="sdp-lab"><span class="ico-box">${AC.ico("design", 20)}</span><span class="grow"><span class="strong" style="display:block">Build it in the lab</span><span class="small faint">Size it and run it against simulated traffic</span></span>${AC.ico("chev", 16)}</button>` : ""}</div>` : ""}`,
-        foot: `<button class="btn primary block" id="sdp-quiz">Quiz me on this design</button>` });
+        foot: `<button class="btn primary block nx-offer" id="sdp-next">${AC.ico("mic", 18)} The interviewer pushes back${AC.Next.depthOf("sdp:" + p.id) ? ` <span class="num">${AC.Next.depthOf("sdp:" + p.id).best}/${AC.Next.depthOf("sdp:" + p.id).of} held</span>` : ""}</button><button class="btn block" id="sdp-quiz">Quiz me on this design</button>` });
+      host.querySelector("#sdp-next").onclick = () => AC.Next.run(host, { items: AC.Next.forPrompt(p), key: "sdp:" + p.id, title: p.title, back: () => { AC.UI.leave(); if (!S.doneLabs["sdp:" + p.id]) AC.State.markStudyDone("lab", "sdp:" + p.id); draw(); } });
       host.querySelectorAll("[data-tick]").forEach((c) => (c.onchange = () => { ticks[c.dataset.tick] = c.checked; const n = Object.keys(ticks).filter((k) => ticks[k]).length; host.querySelector(".session-top .bar i").style.width = Math.max(4, Math.round((n / total) * 100)) + "%"; host.querySelector(".session-top .count").textContent = `${n}/${total}`; if (n === total && !S.doneLabs["sdp:" + p.id]) rewardToast(AC.State.markStudyDone("lab", "sdp:" + p.id), p.title); }));
       const sh = host.querySelector("#sdp-show"); if (sh) sh.onclick = () => { const y = host.querySelector(".session-body").scrollTop; shown = true; draw(); host.querySelector(".session-body").scrollTop = y; };
       host.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => AC.World.open(host, b.dataset.ch, draw)));
@@ -631,11 +634,11 @@
         ${/implement/i.test(ph.title) || ph.key === "I" ? `<button class="btn block mt-12" id="mk-code">${solved ? "✓ Tests passed · open the editor again" : "Open the editor and run the tests"}</button>` : ""}
         <button class="btn sm block mt-12" id="mk-stuck">I am stuck</button>
         ${stuck ? `<div class="card mt-12">${(DSA.UNFREEZE || []).map((u, i) => `<div class="mt-8"><b>${i + 1}. ${AC.esc(u[0])}</b><div class="small muted">${AC.esc(u[1])}</div></div>`).join("")}</div>` : ""}`,
-        foot: `<button class="btn primary block" id="mk-next">${at < PH.length - 1 ? "Next phase: " + AC.esc(PH[at + 1].title) : "Finish and score myself"}</button>` });
+        foot: `<button class="btn primary block" id="mk-next">${at < PH.length - 1 ? "Next phase: " + AC.esc(PH[at + 1].title) : "Finish: the follow-up questions"}</button>` });
       stop(); timer = setInterval(tick, 1000); tick();
       const c = host.querySelector("#mk-code"); if (c) c.onclick = () => openProblemModal(p, () => { solved = true; });
       host.querySelector("#mk-stuck").onclick = () => { stuck = !stuck; const keep = phaseStart; phase(); phaseStart = keep; tick(); };
-      host.querySelector("#mk-next").onclick = () => { AC.Audio.click(); if (at < PH.length - 1) { at++; phaseStart = Date.now(); stuck = false; phase(); } else rubric(); };
+      host.querySelector("#mk-next").onclick = () => { AC.Audio.click(); if (at < PH.length - 1) { at++; phaseStart = Date.now(); stuck = false; phase(); } else { stop(); AC.Next.itemsFor(AC.World.solveNode(p)).then((items) => { items = items.filter((x) => x.kind !== "link"); items.length ? AC.Next.run(host, { items, key: "mock:" + p.id, title: p.title, back: rubric }) : rubric(); }); } };
     }
     function rubric() {
       stop(); const mins = Math.max(1, Math.round((Date.now() - t0) / 60000)), R = DSA.RUBRIC || [];
@@ -668,12 +671,13 @@
       <div class="sec-label">Say it out loud once, then check</div>
       ${(DSA.STORY_CHECK || []).map((c, k) => `<label class="tick"><input type="checkbox" data-ok="${k}" ${st.ok[k] ? "checked" : ""}><span>${AC.esc(c)}</span></label>`).join("")}
       ${same.length ? `<div class="sec-label">The same story can answer</div><ul class="lab-rules">${same.map(([x]) => `<li>${AC.esc(x[1])}</li>`).join("")}</ul>` : ""}`,
-      foot: `<button class="btn primary block" id="st-save">Save story</button>` });
+      foot: `<button class="btn primary block" id="st-save">Save, then take the follow-up questions</button>` });
     host.querySelectorAll("[data-part]").forEach((t) => (t.oninput = () => { st[t.dataset.part] = t.value; host.querySelector("#st-meter").textContent = meter(); }));
     host.querySelectorAll("[data-ok]").forEach((c) => (c.onchange = () => { st.ok[c.dataset.ok] = c.checked; }));
     host.querySelector("#st-save").onclick = () => {
       AC.State.save();
-      if (PARTS.every((p) => (st[p[0]] || "").trim().length > 10)) { if (!S.doneStories["bq" + i]) rewardToast(AC.State.markStudyDone("story", "bq" + i), "Story"); else AC.toast("Saved"); AC.UI.leave(); back(); }
+      if (PARTS.every((p) => (st[p[0]] || "").trim().length > 10)) { if (!S.doneStories["bq" + i]) rewardToast(AC.State.markStudyDone("story", "bq" + i), "Story"); else AC.toast("Saved");
+        AC.Next.run(host, { items: AC.Next.forStory(q[0]), key: "story:" + i, title: q[1], back: () => { AC.UI.leave(); back(); } }); }
       else AC.toast("Saved. Fill in all four parts to finish it.");
     };
   }
@@ -740,5 +744,5 @@
     host.querySelectorAll("[data-pp]").forEach((b) => (b.onclick = () => openProblemModal(DSA.PROBLEMS.find((p) => p.id === b.dataset.pp), () => viewPlan(host))));
   }
 
-  AC.Codex = { renderCodex, openProblemModal, openSqlModal };
+  AC.Codex = { renderCodex, openProblemModal, openSqlModal, sdPrompt };
 })();

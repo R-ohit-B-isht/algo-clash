@@ -477,3 +477,15 @@ label.tick.card { margin-top: 12px; }
 .sq-clause { font: 600 13px/1.5 var(--mono); overflow-wrap: anywhere; }
 .sq-count { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
 .sq-track { height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; } .sq-track i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .28s cubic-bezier(.23, 1, .32, 1); }
+
+/* ---------- the interviewer's next question ---------- */
+.nx-who { display: flex; align-items: center; gap: 10px; }
+.nx-av { width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; flex: none; }
+.nx-q { margin-top: 12px; padding: 16px; border-radius: 4px 18px 18px 18px; background: var(--surface); font: 600 var(--t-lg)/1.4 var(--font); text-wrap: pretty; animation: sq-in .26s cubic-bezier(.23, 1, .32, 1); }
+.nx-q code { font-size: .9em; }
+.nx-think { margin-top: 24px; padding: 16px; border: 1px dashed var(--line-2, var(--line)); border-radius: var(--r-card); }
+.nx-a { animation: sq-in .26s cubic-bezier(.23, 1, .32, 1); }
+.nx-rate { margin-bottom: 8px; text-align: center; }
+.nx-offer { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.nx-offer .num { font-size: var(--t-xs); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .14); }
+.nx-open { width: 100%; text-align: left; }
