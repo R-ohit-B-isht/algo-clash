@@ -1,2 +1,25 @@
-# algo-clash
-Clash Royale + Clash of Clans + Infinity Tower mobile DSA game powered by dsa-study-desk content
+# Algo Clash
+
+A mobile app that teaches data structures, algorithms, SQL and system design in short interactive lessons. Content comes from [dsa-study-desk](https://github.com/R-ohit-B-isht/dsa-study-desk).
+
+- **Learn**: guided path of lessons, pattern walkthroughs with code assembly, tap-to-build SQL, system design.
+- **Duel**: boss fights where every move is a real question.
+- **Review**: missed questions come back until answered correctly, plus flashcards.
+- **Progress**: mastery by area and daily goals.
+- **Library**: every problem, lesson, topic and chapter, searchable.
+
+## Run
+
+```
+python3 -m http.server 8090
+```
+
+## Android
+
+```
+bash android/build-apk.sh
+```
+
+## Design
+
+Light and dark themes, one accent colour, Figtree + JetBrains Mono. Tokens and components live in `game/game.css`; the shared lesson/quiz/celebration screens are in `game/ui.js`. Mascots were generated with the Screenroom mascot studio.

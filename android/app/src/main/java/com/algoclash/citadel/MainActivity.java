@@ -37,17 +37,38 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
+    private void applyBars(boolean dark) {
+        Window w = getWindow();
+        int bg = Color.parseColor(dark ? "#17181c" : "#ffffff");
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        int flags = 0;
+        if (!dark) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        w.getDecorView().setSystemUiVisibility(flags);
+        if (webView != null) webView.setBackgroundColor(bg);
+    }
+
+    private class Shell {
+        @android.webkit.JavascriptInterface
+        public void setDark(final boolean dark) {
+            runOnUiThread(new Runnable() { public void run() { applyBars(dark); } });
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#071022"));
-        w.setNavigationBarColor(Color.parseColor("#09142b"));
+        applyBars(false);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#071022"));
+        webView.setBackgroundColor(Color.WHITE);
+        webView.addJavascriptInterface(new Shell(), "AndroidShell");
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(webView);
 

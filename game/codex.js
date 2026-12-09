@@ -3,24 +3,13 @@
   const AC = (window.AC = window.AC || {});
   const DSA = window.DSA || {};
 
-  function mdToHtml(src) {
-    if (!src) return "";
-    let s = AC.esc(src);
-    s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code>${code.trim()}</code></pre>`);
-    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
-    s = s.replace(/^### (.+)$/gm, "<h3>$1</h3>");
-    s = s.replace(/^## (.+)$/gm, "<h2>$1</h2>");
-    s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-    s = s.replace(/^- (.+)$/gm, "• $1<br>");
-    s = s.replace(/\n\n/g, "<br><br>");
-    return s;
-  }
+  const mdToHtml = AC.md;
 
   function rewardToast(res, label) {
     if (!res) return;
     AC.Audio.upgrade();
-    AC.floatPop(`+${res.xp || 40} XP${res.gems ? ` +${res.gems} Gems` : ""}`, "#4ade80");
-    AC.toast(`${label} mastered! +${res.xp || 40} XP`);
+    AC.toast(`${label} done · +${res.xp || 40} XP`);
+    AC.updateHud();
   }
 
   function renderCodex(host, subView, opts = {}) {
@@ -28,35 +17,30 @@
     const S = AC.State.get();
     const tiles = [
       { id: "problems", ico: "code", name: "Problems", cnt: `${Object.keys(S.doneProblems).length} / ${(DSA.PROBLEMS || []).length}` },
-      { id: "lessons", ico: "battle", name: "Foundations", cnt: `${Object.keys(S.doneLessons).length} / ${(DSA.LESSONS || []).length} Lessons` },
-      { id: "guide", ico: "codex", name: "Visual Course", cnt: `${Object.keys(S.doneGuide).length} / ${(DSA.GUIDE || []).length} Chapters` },
-      { id: "topics", ico: "village", name: "Topic Library", cnt: `${Object.keys(S.doneTopics).length} / ${(DSA.TOPICS || []).length} Pages` },
-      { id: "why", ico: "wizard", name: "Why Ladders", cnt: `${Object.keys(S.doneWhy).length} / ${(DSA.WHY || []).length} Ladders` },
-      { id: "patterns", ico: "target", name: "Patterns & Ref", cnt: `${(DSA.PATTERN_MAP || []).length} Patterns · Picker` },
-      { id: "sql", ico: "sql", name: "SQL Foundry", cnt: `${Object.keys(S.doneSql).length} / ${(DSA.SQL_EX || []).length} Queries` },
-      { id: "cards", ico: "deck", name: "Flashcards", cnt: `${Object.keys(DSA.CARDS_X || {}).length} Decks · Review` },
-      { id: "lab", ico: "shield", name: "System Design", cnt: `${(DSA.LAB || []).length} Labs · ${(DSA.SD_PROMPTS || []).length} Prompts` },
-      { id: "interview", ico: "crown", name: "Interview & Stories", cnt: `UMPIRE · ${(DSA.BQ || []).length} Stories` },
-      { id: "viz", ico: "bolt", name: "Visualizer", cnt: "Sorting · BFS Grid" },
-      { id: "plan", ico: "trophy", name: "12-Week Plan", cnt: `${(DSA.WEEKS || []).length} Weeks Roadmap` }
+      { id: "lessons", ico: "learn", name: "Foundations", cnt: `${Object.keys(S.doneLessons).length} / ${(DSA.LESSONS || []).length} lessons` },
+      { id: "guide", ico: "course", name: "Visual course", cnt: `${Object.keys(S.doneGuide).length} / ${(DSA.GUIDE || []).length} chapters` },
+      { id: "topics", ico: "topics", name: "Topics", cnt: `${Object.keys(S.doneTopics).length} / ${(DSA.TOPICS || []).length} pages` },
+      { id: "why", ico: "why", name: "Why ladders", cnt: `${Object.keys(S.doneWhy).length} / ${(DSA.WHY || []).length} ladders` },
+      { id: "patterns", ico: "target", name: "Patterns", cnt: `${(DSA.PATTERN_MAP || []).length} patterns` },
+      { id: "sql", ico: "sql", name: "SQL", cnt: `${Object.keys(S.doneSql).length} / ${(DSA.SQL_EX || []).length} queries` },
+      { id: "cards", ico: "cards", name: "Flashcards", cnt: `${Object.keys(DSA.CARDS_X || {}).length} decks` },
+      { id: "lab", ico: "design", name: "System design", cnt: `${(DSA.LAB || []).length} labs · ${(DSA.SD_PROMPTS || []).length} prompts` },
+      { id: "interview", ico: "mic", name: "Interview", cnt: `Mock timer · ${(DSA.BQ || []).length} stories` },
+      { id: "viz", ico: "viz", name: "Visualizer", cnt: "Sorting" },
+      { id: "plan", ico: "plan", name: "12-week plan", cnt: `${(DSA.WEEKS || []).length} weeks` }
     ];
 
     host.innerHTML = `<div class="screen-pad">
-      <div class="clash-panel">
-        <div class="section-hdr">
-          <h3 class="section-title" style="display:flex;align-items:center;gap:6px">${AC.ico("codex", 16)} Grand DSA Codex</h3>
-          <span class="pill-badge gold">100% Synced</span>
-        </div>
-        <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px">
-          Every problem, lesson, topic, SQL query, flashcard & system lab from <b>Unfreeze Study Desk</b> — every completion earns Gold, Elixir, Gems & Card Shards!
-        </div>
-        <div class="codex-grid">
-          ${tiles.map((t) => `<button class="codex-tile" data-sub="${t.id}">
-            <span class="ct-ico">${AC.ico(t.ico, 24)}</span>
-            <span class="ct-name">${t.name}</span>
-            <span class="ct-cnt">${t.cnt}</span>
-          </button>`).join("")}
-        </div>
+      <div class="stack">
+        <h1 class="display">Library</h1>
+        <div class="muted">Everything from the study desk, searchable.</div>
+      </div>
+      <div class="codex-grid">
+        ${tiles.map((t) => `<button class="codex-tile" data-sub="${t.id}">
+          <span class="ct-ico">${AC.ico(t.ico, 24)}</span>
+          <span class="ct-name">${t.name}</span>
+          <span class="ct-cnt">${t.cnt}</span>
+        </button>`).join("")}
       </div>
     </div>`;
 
@@ -66,10 +50,10 @@
   }
 
   function backHeader(title, badge = "") {
-    return `<div style="display:flex;align-items:center;gap:8px">
-      <button class="clash-btn blue sm" id="cx-back">← Codex</button>
-      <div class="section-title" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</div>
-      ${badge ? `<span class="pill-badge gold">${badge}</span>` : ""}
+    return `<div class="row">
+      <button class="icon-btn" id="cx-back" aria-label="Back to library">${AC.ico("back", 24)}</button>
+      <h1 class="title grow ellipsis">${title}</h1>
+      ${badge ? `<span class="small faint num">${badge}</span>` : ""}
     </div>`;
   }
 
@@ -109,27 +93,27 @@
         return true;
       });
       host.innerHTML = `<div class="screen-pad">
-        ${backHeader("Problems Arena", list.length + " found")}
+        ${backHeader("Problems", list.length + " found")}
         <input class="search-input" id="p-q" placeholder="Search 935 problems…" value="${AC.esc(q)}">
         <div class="chip-row">
-          ${["All", "Easy", "Medium", "Hard"].map((d) => `<button class="chip ${diff === d ? "active" : ""}" data-d="${d}">${d}</button>`).join("")}
-          <button class="chip ${coreOnly ? "active" : ""}" id="p-core">Core 75</button>
+          ${["All", "Easy", "Medium", "Hard"].map((d) => `<button class="${diff === d ? "active" : ""}" data-d="${d}">${d}</button>`).join("")}
+          <button class="${coreOnly ? "active" : ""}" id="p-core">Core</button>
         </div>
         <div class="chip-row">
-          ${patterns.map((p) => `<button class="chip ${pat === p ? "active" : ""}" data-p="${AC.esc(p)}">${AC.esc(p)}</button>`).join("")}
+          ${patterns.map((p) => `<button class="${pat === p ? "active" : ""}" data-p="${AC.esc(p)}">${AC.esc(p)}</button>`).join("")}
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="list">
           ${list.slice(0, limit).map((p) => {
             const done = !!S.doneProblems[p.id];
             return `<button class="list-item" data-pid="${AC.esc(p.id)}">
-              <div style="min-width:0;flex:1">
-                <div class="li-title">${done ? "✅ " : ""}${AC.esc(p.title)}</div>
-                <div class="li-sub">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span>${p.core ? " · ⭐Core" : ""}</div>
+              <div class="grow">
+                <div class="li-title">${done ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(p.title)}</div>
+                <div class="li-sub">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span>${p.core ? " · Core" : ""}</div>
               </div>
-              <span class="pill-badge gold">+95🪙</span>
+              <span class="chev">${AC.ico("chev", 16)}</span>
             </button>`;
           }).join("")}
-          ${list.length > limit ? `<button class="clash-btn blue sm block" id="p-more">Load More (${list.length - limit} remaining)</button>` : ""}
+          ${list.length > limit ? `<button class="btn sm block" id="p-more">Show more (${list.length - limit} left)</button>` : ""}
         </div>
       </div>`;
       wireBack(host);
@@ -152,24 +136,24 @@
   function openProblemModal(p, onSolved) {
     AC.Audio.click();
     const starter = p.stub || `def solve():\n    # ${p.title}\n    pass\n\nprint("Ready!")`;
-    AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+    AC.openModal(`<div class="stack-lg">
       <div class="modal-hdr">
-        <div style="min-width:0">
-          <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(p.title)}</div>
-          <div style="font-size:11px;color:#93c5fd">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span></div>
+        <div class="grow">
+          <div class="title">${AC.esc(p.title)}</div>
+          <div class="small faint">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span></div>
         </div>
-        <button class="modal-close" id="m-x">✕</button>
+        <button class="modal-close" id="m-x"></button>
       </div>
       <div class="study-body">${mdToHtml(p.text || "")}</div>
-      ${p.hints && p.hints.length ? `<details class="clash-panel" style="padding:8px"><summary style="font-weight:800;font-size:12px;cursor:pointer;color:#fde68a">💡 Hints (${p.hints.length})</summary><div class="study-body" style="margin-top:6px">${p.hints.map((h) => `<p><b>${AC.esc(Array.isArray(h) ? h[0] : "Hint")}:</b> ${AC.esc(Array.isArray(h) ? h[1] : h)}</p>`).join("")}</div></details>` : ""}
+      ${p.hints && p.hints.length ? `<details class="note card"><summary class="strong">Hints (${p.hints.length})</summary><div class="mt-8 study-body">${p.hints.map((h) => `<p><b>${AC.esc(Array.isArray(h) ? h[0] : "Hint")}:</b> ${AC.esc(Array.isArray(h) ? h[1] : h)}</p>`).join("")}</div></details>` : ""}
       <textarea class="code-editor" id="py-code" spellcheck="false">${AC.esc(starter)}</textarea>
       <div class="action-grid-2">
-        <button class="clash-btn blue sm block" id="py-run">▶ Run Python</button>
-        <button class="clash-btn elixir sm block" id="py-sol">📖 Solution</button>
+        <button class="btn sm block" id="py-run">Run</button>
+        <button class="btn sm block" id="py-sol">Solution</button>
       </div>
       <div class="code-out" id="py-out" hidden></div>
       <div class="study-body" id="sol-box" hidden></div>
-      <button class="clash-btn green block" id="py-claim">✅ Mark Solved & Claim Loot (+95🪙 +3 Shards)</button>
+      <button class="btn primary block" id="py-claim">Mark as solved</button>
     </div>`, (m) => {
       m.querySelector("#m-x").onclick = AC.closeModal;
       const out = m.querySelector("#py-out");
@@ -196,14 +180,14 @@
           if (!r.ok) throw new Error("Walkthrough not found");
           const data = await r.json();
           const approaches = Array.isArray(data) ? data : (data.approaches || [data]);
-          box.innerHTML = approaches.map((a) => `<div class="clash-panel" style="margin-bottom:8px">
-            <div style="font-weight:900;color:#fde68a">${AC.esc(a.name || a.title || "Optimal Approach")}</div>
-            ${a.time || a.space ? `<div style="font-size:11px;color:#93c5fd">${AC.esc(a.time || "")} ${AC.esc(a.space || "")}</div>` : ""}
+          box.innerHTML = approaches.map((a) => `<div class="mb-8 card">
+            <div class="strong">${AC.esc(a.name || a.title || "Optimal Approach")}</div>
+            ${a.time || a.space ? `<div class="small faint">${AC.esc(a.time || "")} ${AC.esc(a.space || "")}</div>` : ""}
             <div>${mdToHtml(a.note || a.why || a.explain || "")}</div>
             ${a.code ? `<pre><code>${AC.esc(a.code)}</code></pre>` : ""}
           </div>`).join("");
         } catch (e) {
-          box.innerHTML = `<div class="clash-panel">Pattern: <b>${AC.esc(p.pattern)}</b>. Try applying the template from Patterns & Ref!</div>`;
+          box.innerHTML = `<div class="card">Pattern: <b>${AC.esc(p.pattern)}</b>. Open Patterns for the template.</div>`;
         }
       };
       m.querySelector("#py-claim").onclick = () => {
@@ -220,13 +204,13 @@
     const S = AC.State.get();
     host.innerHTML = `<div class="screen-pad">
       ${backHeader("Foundations", `${Object.keys(S.doneLessons).length}/${(DSA.LESSONS || []).length}`)}
-      <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="list">
         ${(DSA.LESSONS || []).map((l, i) => `<button class="list-item" data-lid="${AC.esc(l.id)}">
           <div>
-            <div class="li-title">${S.doneLessons[l.id] ? "✅ " : ""}${i + 1}. ${AC.esc(l.title)}</div>
+            <div class="li-title">${S.doneLessons[l.id] ? `<span class="diff-Easy">✓</span> ` : ""}${i + 1}. ${AC.esc(l.title)}</div>
             <div class="li-sub">${AC.esc(l.unit || "")} · ~${l.min || 10} min</div>
           </div>
-          <span class="pill-badge gold">+55🪙</span>
+          <span class="chev">${AC.ico("chev", 16)}</span>
         </button>`).join("")}
       </div>
     </div>`;
@@ -234,13 +218,13 @@
     host.querySelectorAll("[data-lid]").forEach((b) => {
       b.onclick = () => {
         const l = DSA.LESSONS.find((x) => x.id === b.dataset.lid);
-        AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+        AC.openModal(`<div class="stack-lg">
           <div class="modal-hdr">
-            <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(l.title)}</div>
-            <button class="modal-close" id="m-x">✕</button>
+            <div class="title">${AC.esc(l.title)}</div>
+            <button class="modal-close" id="m-x"></button>
           </div>
           <div class="study-body">${mdToHtml(l.body)}</div>
-          <button class="clash-btn green block" id="l-done">✅ Complete Lesson (+55🪙 +45💧)</button>
+          <button class="btn primary block" id="l-done">Mark as done</button>
         </div>`, (m) => {
           m.querySelector("#m-x").onclick = AC.closeModal;
           m.querySelector("#l-done").onclick = () => {
@@ -264,18 +248,18 @@
         return true;
       });
       host.innerHTML = `<div class="screen-pad">
-        ${backHeader("Visual Course", list.length + " chapters")}
+        ${backHeader("Visual course", list.length + " chapters")}
         <input class="search-input" id="g-q" placeholder="Search 256 visual chapters…" value="${AC.esc(q)}">
         <div class="chip-row">
-          ${[["all", "All (256)"], ["algo", "DSA"], ["sd", "System Design"], ["math", "Math"]].map(([k, lbl]) => `<button class="chip ${course === k ? "active" : ""}" data-c="${k}">${lbl}</button>`).join("")}
+          ${[["all", "All (256)"], ["algo", "DSA"], ["sd", "System Design"], ["math", "Math"]].map(([k, lbl]) => `<button class="${course === k ? "active" : ""}" data-c="${k}">${lbl}</button>`).join("")}
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="list">
           ${list.slice(0, 70).map((g) => `<button class="list-item" data-gid="${AC.esc(g.id)}">
             <div>
-              <div class="li-title">${S.doneGuide[g.id] ? "✅ " : ""}${AC.esc(g.title)}</div>
+              <div class="li-title">${S.doneGuide[g.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(g.title)}</div>
               <div class="li-sub">${AC.esc(g.group || "")} · ${(g.steps || []).length} steps</div>
             </div>
-            <span class="pill-badge elixir">+55🪙</span>
+            <span class="chev">${AC.ico("chev", 16)}</span>
           </button>`).join("")}
         </div>
       </div>`;
@@ -289,24 +273,24 @@
           const steps = g.steps || [];
           function renderStep() {
             const st = steps[stepIdx] || { t: g.title, x: g.sub || "" };
-            AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+            AC.openModal(`<div class="stack-lg">
               <div class="modal-hdr">
                 <div>
-                  <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(g.title)}</div>
-                  <div style="font-size:11px;color:#93c5fd">Step ${stepIdx + 1} / ${Math.max(1, steps.length)} · ${AC.esc(st.k || "Concept")}</div>
+                  <div class="title">${AC.esc(g.title)}</div>
+                  <div class="small faint">Step ${stepIdx + 1} / ${Math.max(1, steps.length)} · ${AC.esc(st.k || "Concept")}</div>
                 </div>
-                <button class="modal-close" id="m-x">✕</button>
+                <button class="modal-close" id="m-x"></button>
               </div>
-              <div class="clash-panel">
-                <div style="font-weight:900;color:#fde68a;margin-bottom:6px">${AC.esc(st.t || "")}</div>
+              <div class="card">
+                <div class="strong mb-8">${AC.esc(st.t || "")}</div>
                 <div class="study-body">${mdToHtml(st.x || "")}</div>
-                ${st.n ? `<div style="margin-top:8px;padding:8px;border-radius:10px;background:rgba(56,189,248,0.12);font-size:12px;color:#bae6fd">💡 ${AC.esc(Array.isArray(st.n) ? st.n[1] : st.n)}</div>` : ""}
+                ${st.n ? `<div class="note small mt-8">${AC.esc(Array.isArray(st.n) ? st.n[1] : st.n)}</div>` : ""}
               </div>
               <div class="action-grid-2">
-                <button class="clash-btn blue sm block" id="gs-prev" ${stepIdx === 0 ? "disabled" : ""}>← Prev</button>
+                <button class="btn sm block" id="gs-prev" ${stepIdx === 0 ? "disabled" : ""}>Back</button>
                 ${stepIdx < steps.length - 1
-                  ? `<button class="clash-btn gold sm block" id="gs-next">Next Step →</button>`
-                  : `<button class="clash-btn green sm block" id="gs-done">✅ Claim Loot</button>`}
+                  ? `<button class="btn primary sm block" id="gs-next">Next</button>`
+                  : `<button class="btn primary sm block" id="gs-done">Finish</button>`}
               </div>
             </div>`, (m) => {
               m.querySelector("#m-x").onclick = AC.closeModal;
@@ -341,18 +325,18 @@
         return true;
       });
       host.innerHTML = `<div class="screen-pad">
-        ${backHeader("Topic Library", list.length + " pages")}
+        ${backHeader("Topics", list.length + " pages")}
         <input class="search-input" id="t-q" placeholder="Search 144 topics (OS, DBMS, Graphs, DP, Net…)" value="${AC.esc(q)}">
         <div class="chip-row">
-          ${groups.map((g) => `<button class="chip ${grp === g ? "active" : ""}" data-g="${AC.esc(g)}">${AC.esc(g)}</button>`).join("")}
+          ${groups.map((g) => `<button class="${grp === g ? "active" : ""}" data-g="${AC.esc(g)}">${AC.esc(g)}</button>`).join("")}
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="list">
           ${list.slice(0, 75).map((t) => `<button class="list-item" data-tid="${AC.esc(t.id)}">
             <div>
-              <div class="li-title">${S.doneTopics[t.id] ? "✅ " : ""}${AC.esc(t.title)}</div>
+              <div class="li-title">${S.doneTopics[t.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(t.title)}</div>
               <div class="li-sub">${AC.esc(t.group)} ${t.cost ? "· " + AC.esc(t.cost) : ""}</div>
             </div>
-            <span class="pill-badge gold">+55🪙</span>
+            <span class="chev">${AC.ico("chev", 16)}</span>
           </button>`).join("")}
         </div>
       </div>`;
@@ -362,16 +346,16 @@
       host.querySelectorAll("[data-tid]").forEach((b) => {
         b.onclick = () => {
           const t = DSA.TOPICS.find((x) => x.id === b.dataset.tid);
-          AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+          AC.openModal(`<div class="stack-lg">
             <div class="modal-hdr">
               <div>
-                <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(t.title)}</div>
-                <div style="font-size:11px;color:#93c5fd">${AC.esc(t.group)} · ${AC.esc(t.cost || "")}</div>
+                <div class="title">${AC.esc(t.title)}</div>
+                <div class="small faint">${AC.esc(t.group)} · ${AC.esc(t.cost || "")}</div>
               </div>
-              <button class="modal-close" id="m-x">✕</button>
+              <button class="modal-close" id="m-x"></button>
             </div>
             <div class="study-body">${mdToHtml(t.body)}</div>
-            <button class="clash-btn green block" id="t-done">✅ Master Topic (+55🪙 +45💧)</button>
+            <button class="btn primary block" id="t-done">Mark as done</button>
           </div>`, (m) => {
             m.querySelector("#m-x").onclick = AC.closeModal;
             m.querySelector("#t-done").onclick = () => {
@@ -394,15 +378,15 @@
     function draw() {
       const list = (DSA.WHY || []).filter((w) => grp === "All" || w.group === grp);
       host.innerHTML = `<div class="screen-pad">
-        ${backHeader("Why Ladders", list.length + " ladders")}
-        <div class="chip-row">${groups.map((g) => `<button class="chip ${grp === g ? "active" : ""}" data-g="${AC.esc(g)}">${AC.esc(g)}</button>`).join("")}</div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        ${backHeader("Why ladders", list.length + " ladders")}
+        <div class="chip-row">${groups.map((g) => `<button class="${grp === g ? "active" : ""}" data-g="${AC.esc(g)}">${AC.esc(g)}</button>`).join("")}</div>
+        <div class="list">
           ${list.map((w) => `<button class="list-item" data-wid="${AC.esc(w.id)}">
             <div>
-              <div class="li-title">${S.doneWhy[w.id] ? "✅ " : ""}${AC.esc(w.title)}</div>
+              <div class="li-title">${S.doneWhy[w.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.inline(w.title)}</div>
               <div class="li-sub">${AC.esc(w.group)} · ${w.rungs.length} rungs</div>
             </div>
-            <span class="pill-badge elixir">+45💧</span>
+            <span class="chev">${AC.ico("chev", 16)}</span>
           </button>`).join("")}
         </div>
       </div>`;
@@ -413,18 +397,18 @@
           const w = DSA.WHY.find((x) => x.id === b.dataset.wid);
           let shown = 1;
           function drawLadder() {
-            AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+            AC.openModal(`<div class="stack-lg">
               <div class="modal-hdr">
-                <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(w.title)}</div>
-                <button class="modal-close" id="m-x">✕</button>
+                <div class="title">${AC.esc(w.title)}</div>
+                <button class="modal-close" id="m-x"></button>
               </div>
-              ${w.rungs.slice(0, shown).map((r, i) => `<div class="clash-panel">
-                <div style="font-weight:900;color:#fde68a;font-size:12px">Rung ${i + 1}: ${AC.esc(r.q)}</div>
-                <div class="study-body" style="margin-top:5px">${mdToHtml(r.a)}</div>
+              ${w.rungs.slice(0, shown).map((r, i) => `<div class="card">
+                <div class="strong">${AC.inline(r.q)}</div>
+                <div class="mt-8 study-body">${mdToHtml(r.a)}</div>
               </div>`).join("")}
               ${shown < w.rungs.length
-                ? `<button class="clash-btn blue block" id="w-more">Ask Why Again (Rung ${shown + 1}/${w.rungs.length}) ↓</button>`
-                : `<button class="clash-btn green block" id="w-done">✅ Top of Ladder! Claim Loot</button>`}
+                ? `<button class="btn block" id="w-more">Ask why again (${shown + 1}/${w.rungs.length})</button>`
+                : `<button class="btn primary block" id="w-done">Finish</button>`}
             </div>`, (m) => {
               m.querySelector("#m-x").onclick = AC.closeModal;
               const more = m.querySelector("#w-more");
@@ -446,43 +430,43 @@
     function draw() {
       let body = "";
       if (tab === "map") {
-        body = (DSA.PATTERN_MAP || []).map((p) => `<div class="clash-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <b style="color:#fde68a">${AC.esc(p.short || p.id)}</b>
+        body = (DSA.PATTERN_MAP || []).map((p) => `<div class="card">
+          <div class="row between">
+            <b class="strong">${AC.esc(p.short || p.id)}</b>
             <span class="pill-badge">${AC.esc(p.cost)}</span>
           </div>
-          <div style="font-size:12px;color:#93c5fd;margin-top:4px">Clue: ${AC.esc(p.clue)}</div>
-          <div style="font-size:12px;color:#cbd5e1;margin-top:4px">${AC.esc(p.idea)}</div>
+          <div class="small faint">Clue: ${AC.esc(p.clue)}</div>
+          <div class="small muted mt-8">${AC.esc(p.idea)}</div>
         </div>`).join("");
       } else if (tab === "picker") {
-        body = (DSA.PICKER || []).map((q, i) => `<div class="clash-panel">
-          <div style="font-weight:900;color:#fde68a;font-size:13px">${i + 1}. ${AC.esc(q.q)}</div>
-          <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">
-            ${(q.a || []).map((opt) => `<div style="font-size:12px;background:rgba(6,14,32,.6);padding:6px 8px;border-radius:8px">
-              <b style="color:#7dd3fc">${AC.esc(opt[0])}</b> → <b>${AC.esc(opt[1])}</b>: ${AC.esc(opt[2])}
+        body = (DSA.PICKER || []).map((q, i) => `<div class="card">
+          <div class="strong">${i + 1}. ${AC.esc(q.q)}</div>
+          <div class="stack mt-8">
+            ${(q.a || []).map((opt) => `<div class="note small">
+              <b class="faint">${AC.esc(opt[0])}</b> → <b>${AC.esc(opt[1])}</b>: ${AC.esc(opt[2])}
             </div>`).join("")}
           </div>
         </div>`).join("");
       } else {
-        body = `<div class="clash-panel">
-          <div class="section-title" style="margin-bottom:6px">Big-O Growth Rates</div>
-          ${(DSA.GROWTH || []).map((g) => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px">
-            <b style="color:#fde68a">${AC.esc(g[0])}</b><span style="color:#cbd5e1">${AC.esc(g[1] || "")} · ${AC.esc(g[2] || "")}</span>
+        body = `<div class="card">
+          <div class="mb-8 section-title">Big-O Growth Rates</div>
+          ${(DSA.GROWTH || []).map((g) => `<div class="kv">
+            <b class="strong">${AC.esc(g[0])}</b><span class="muted">${AC.esc(g[1] || "")} · ${AC.esc(g[2] || "")}</span>
           </div>`).join("")}
         </div>
-        <div class="clash-panel">
-          <div class="section-title" style="margin-bottom:6px">Sorting Algorithms</div>
-          ${(DSA.SORT_TABLE || []).map((s) => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px">
-            <b>${AC.esc(s[0])}</b><span style="color:#93c5fd">Avg ${AC.esc(s[2])} · Space ${AC.esc(s[4])}</span>
+        <div class="card">
+          <div class="mb-8 section-title">Sorting Algorithms</div>
+          ${(DSA.SORT_TABLE || []).map((s) => `<div class="kv">
+            <b>${AC.esc(s[0])}</b><span class="faint">Avg ${AC.esc(s[2])} · Space ${AC.esc(s[4])}</span>
           </div>`).join("")}
         </div>`;
       }
       host.innerHTML = `<div class="screen-pad">
-        ${backHeader("Patterns & Ref", "18 Patterns")}
+        ${backHeader("Patterns", "18 Patterns")}
         <div class="chip-row">
-          <button class="chip ${tab === "map" ? "active" : ""}" data-t="map">18 Pattern Map</button>
-          <button class="chip ${tab === "picker" ? "active" : ""}" data-t="picker">13-Q Picker</button>
-          <button class="chip ${tab === "ref" ? "active" : ""}" data-t="ref">Big-O & Sort Ref</button>
+          <button class="${tab === "map" ? "active" : ""}" data-t="map">Patterns</button>
+          <button class="${tab === "picker" ? "active" : ""}" data-t="picker">Picker</button>
+          <button class="${tab === "ref" ? "active" : ""}" data-t="ref">Big-O</button>
         </div>
         ${body}
       </div>`;
@@ -496,14 +480,14 @@
   function viewSql(host) {
     const S = AC.State.get();
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("SQL Foundry", `${Object.keys(S.doneSql).length}/${(DSA.SQL_EX || []).length}`)}
-      <div style="display:flex;flex-direction:column;gap:6px">
+      ${backHeader("SQL", `${Object.keys(S.doneSql).length}/${(DSA.SQL_EX || []).length}`)}
+      <div class="list">
         ${(DSA.SQL_EX || []).map((s) => `<button class="list-item" data-sid="${AC.esc(s.id)}">
           <div>
-            <div class="li-title">${S.doneSql[s.id] ? "✅ " : ""}${AC.esc(s.title)}</div>
-            <div class="li-sub">${AC.esc(s.group)} · DB: ${AC.esc(s.db)}</div>
+            <div class="li-title">${S.doneSql[s.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(s.title)}</div>
+            <div class="li-sub">${AC.esc(s.group)} · ${AC.esc(s.db)}</div>
           </div>
-          <span class="pill-badge elixir">+85💧</span>
+          <span class="chev">${AC.ico("chev", 16)}</span>
         </button>`).join("")}
       </div>
     </div>`;
@@ -518,31 +502,31 @@
 
   function openSqlModal(s, onSolved) {
     AC.Audio.click();
-    AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+    AC.openModal(`<div class="stack-lg">
       <div class="modal-hdr">
         <div>
-          <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(s.title)}</div>
-          <div style="font-size:11px;color:#93c5fd">${AC.esc(s.group)} · Table DB: ${AC.esc(s.db)}</div>
+          <div class="title">${AC.esc(s.title)}</div>
+          <div class="small faint">${AC.esc(s.group)} · ${AC.esc(s.db)}</div>
         </div>
-        <button class="modal-close" id="m-x">✕</button>
+        <button class="modal-close" id="m-x"></button>
       </div>
       <div class="study-body">${mdToHtml(s.task)}</div>
-      <textarea class="code-editor" id="sql-in" placeholder="SELECT ... FROM ...;" style="min-height:95px"></textarea>
+      <textarea class="code-editor" id="sql-in" placeholder="SELECT ... FROM ...;"></textarea>
       <div class="action-grid-2">
-        <button class="clash-btn blue sm block" id="sql-hint">💡 Hint</button>
-        <button class="clash-btn elixir sm block" id="sql-sol">📖 Show SQL</button>
+        <button class="btn sm block" id="sql-hint">Hint</button>
+        <button class="btn sm block" id="sql-sol">Solution</button>
       </div>
       <div class="study-body" id="sql-reveal" hidden></div>
-      <button class="clash-btn green block" id="sql-check">✅ Verify & Claim (+85💧)</button>
+      <button class="btn primary block" id="sql-check">Mark as solved</button>
     </div>`, (m) => {
       m.querySelector("#m-x").onclick = AC.closeModal;
       const rev = m.querySelector("#sql-reveal");
-      m.querySelector("#sql-hint").onclick = () => { rev.hidden = false; rev.innerHTML = `<div class="clash-panel">💡 ${AC.esc(s.hint)}</div>`; };
+      m.querySelector("#sql-hint").onclick = () => { rev.hidden = false; rev.innerHTML = `<div class="card">${AC.esc(s.hint)}</div>`; };
       m.querySelector("#sql-sol").onclick = () => { rev.hidden = false; rev.innerHTML = `<pre><code>${AC.esc(s.sol)}</code></pre><div>${mdToHtml(s.why || "")}</div>`; };
       m.querySelector("#sql-check").onclick = () => {
         const val = m.querySelector("#sql-in").value.trim().toLowerCase();
         if (val && !val.includes("select") && !val.includes("with")) {
-          AC.toast("Write a SQL query (or inspect Show SQL)!");
+          AC.toast("Write a SQL query (or inspect Solution)!");
           return;
         }
         rewardToast(AC.State.markStudyDone("sql", s.id), s.title);
@@ -561,14 +545,14 @@
       const [q, a] = list[idx] || ["Done!", ""];
       host.innerHTML = `<div class="screen-pad">
         ${backHeader("Flashcards", `${idx + 1}/${list.length}`)}
-        <div class="chip-row">${decks.map((d) => `<button class="chip ${curDeck === d ? "active" : ""}" data-dk="${AC.esc(d)}">${AC.esc(d)}</button>`).join("")}</div>
-        <div class="clash-panel" id="fc-card" style="min-height:210px;display:flex;flex-direction:column;justify-content:center;gap:10px;cursor:pointer;text-align:center">
-          <span class="pill-badge ${flipped ? "green" : "gold"}" style="align-self:center">${flipped ? "ANSWER" : "TAP TO FLIP"}</span>
-          <div style="font-size:15px;font-weight:900;line-height:1.45">${AC.esc(flipped ? a : q)}</div>
+        <div class="chip-row">${decks.map((d) => `<button class="${curDeck === d ? "active" : ""}" data-dk="${AC.esc(d)}">${AC.esc(d)}</button>`).join("")}</div>
+        <div class="flashcard" id="fc-card">
+          <span class="pill-badge ${flipped ? "ok" : ""}">${flipped ? "Answer" : "Tap to flip"}</span>
+          <div>${AC.esc(flipped ? a : q)}</div>
         </div>
         <div class="action-grid-2">
-          <button class="clash-btn blue block" id="fc-prev">← Prev</button>
-          <button class="clash-btn green block" id="fc-know">✅ Got It (+55🪙)</button>
+          <button class="btn block" id="fc-prev">Previous</button>
+          <button class="btn primary block" id="fc-know">Got it</button>
         </div>
       </div>`;
       wireBack(host);
@@ -589,39 +573,39 @@
   function viewLab(host) {
     const S = AC.State.get();
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("System Design", "6 Labs · 10 Prompts")}
-      <div class="section-title">⚙️ Interactive Design Labs</div>
+      ${backHeader("System design")}
+      <div class="section-title">Design labs</div>
       ${(DSA.LAB || []).map((l) => `<button class="list-item" data-lab="${AC.esc(l.id)}">
         <div>
-          <div class="li-title">${S.doneLab[l.id] ? "✅ " : ""}${AC.esc(l.title)}</div>
-          <div class="li-sub">${AC.esc(l.diff)} · Palette: ${(l.palette || []).join(", ")}</div>
+          <div class="li-title">${S.doneLabs[l.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(l.title)}</div>
+          <div class="li-sub">${AC.esc(l.diff)} · ${(l.palette || []).length} components</div>
         </div>
-        <span class="pill-badge gold">+110🪙</span>
+        <span class="chev">${AC.ico("chev", 16)}</span>
       </button>`).join("")}
-      <div class="section-title" style="margin-top:8px">📐 Design Practice Prompts</div>
+      <div class="mt-8 section-title">Practice prompts</div>
       ${(DSA.SD_PROMPTS || []).map((p) => `<button class="list-item" data-sdp="${AC.esc(p.id)}">
         <div>
           <div class="li-title">${AC.esc(p.title)}</div>
           <div class="li-sub">${AC.esc(p.scale || p.ask || "").slice(0, 72)}…</div>
         </div>
-        <span class="pill-badge elixir">View →</span>
+        <span class="chev">${AC.ico("chev", 16)}</span>
       </button>`).join("")}
     </div>`;
     wireBack(host);
     host.querySelectorAll("[data-lab]").forEach((b) => {
       b.onclick = () => {
         const l = DSA.LAB.find((x) => x.id === b.dataset.lab);
-        AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+        AC.openModal(`<div class="stack-lg">
           <div class="modal-hdr">
-            <div style="font-family:var(--font-display);font-size:15px;font-weight:900">⚙️ ${AC.esc(l.title)}</div>
-            <button class="modal-close" id="m-x">✕</button>
+            <div class="title">${AC.esc(l.title)}</div>
+            <button class="modal-close" id="m-x"></button>
           </div>
           <div class="study-body">${mdToHtml(l.brief || l.ask)}</div>
-          <div class="clash-panel">
-            <div style="font-size:11px;font-weight:900;color:#fde68a;margin-bottom:6px">ARCHITECTURE COMPONENTS</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">${(l.palette || []).map((n) => `<span class="pill-badge">${AC.esc(n.toUpperCase())}</span>`).join("")}</div>
+          <div class="card">
+            <div class="eyebrow mb-8">Components</div>
+            <div class="row wrap">${(l.palette || []).map((n) => `<span class="pill-badge">${AC.esc(n.toUpperCase())}</span>`).join("")}</div>
           </div>
-          <button class="clash-btn green block" id="lab-done">Complete Lab (+110 Gold)</button>
+          <button class="btn primary block" id="lab-done">Mark as done</button>
         </div>`, (m) => {
           m.querySelector("#m-x").onclick = AC.closeModal;
           m.querySelector("#lab-done").onclick = () => { rewardToast(AC.State.markStudyDone("lab", l.id), l.title); AC.closeModal(); viewLab(host); };
@@ -631,15 +615,15 @@
     host.querySelectorAll("[data-sdp]").forEach((b) => {
       b.onclick = () => {
         const p = DSA.SD_PROMPTS.find((x) => x.id === b.dataset.sdp);
-        AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+        AC.openModal(`<div class="stack-lg">
           <div class="modal-hdr">
-            <div style="font-family:var(--font-display);font-size:15px;font-weight:900">${AC.esc(p.title)}</div>
-            <button class="modal-close" id="m-x">✕</button>
+            <div class="title">${AC.esc(p.title)}</div>
+            <button class="modal-close" id="m-x"></button>
           </div>
           <div class="study-body"><p>${AC.esc(p.ask)}</p><p><b>Scale:</b> ${AC.esc(p.scale || "")}</p>
-            <h3>Key Talking Points</h3>${(p.keys || []).map((k) => `<p>• ${AC.esc(k)}</p>`).join("")}
+            <h3>Key talking points</h3>${(p.keys || []).map((k) => `<p>• ${AC.esc(k)}</p>`).join("")}
           </div>
-          <button class="clash-btn green block" id="sdp-done">✅ Practiced (+110🪙)</button>
+          <button class="btn primary block" id="sdp-done">Mark as practiced</button>
         </div>`, (m) => {
           m.querySelector("#m-x").onclick = AC.closeModal;
           m.querySelector("#sdp-done").onclick = () => { rewardToast(AC.State.markStudyDone("lab", "sdp:" + p.id), p.title); AC.closeModal(); };
@@ -654,33 +638,33 @@
     let secs = 45 * 60, timerId = null, running = false;
     function fmt(n) { return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); }
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("Interview Tavern", "UMPIRE & 32 BQ")}
-      <div class="clash-panel" style="text-align:center">
-        <div style="font-size:11px;color:#93c5fd;font-weight:800">TIMED MOCK INTERVIEW</div>
-        <div id="iv-clock" style="font-family:var(--font-display);font-size:32px;font-weight:900;color:#fde047;margin:6px 0">${fmt(secs)}</div>
+      ${backHeader("Interview")}
+      <div class="center stack card">
+        <div class="eyebrow">Mock interview</div>
+        <div class="timer" id="iv-clock">${fmt(secs)}</div>
         <div class="action-grid-2">
-          <button class="clash-btn gold sm block" id="iv-toggle">▶ Start 45m Raid</button>
-          <button class="clash-btn elixir sm block" id="iv-pick">🎲 Random Problem</button>
+          <button class="btn primary sm block" id="iv-toggle">Start 45 min</button>
+          <button class="btn sm block" id="iv-pick">Random problem</button>
         </div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:8px">
-          ${(DSA.UMPIRE || []).map((u) => `<span class="pill-badge">${AC.esc(u[0])}: ${AC.esc(u[1])}</span>`).join("")}
+        <div class="row wrap mt-8">
+          ${(DSA.UMPIRE || []).map((u) => `<span class="pill-badge">${AC.esc(u.key)} · ${AC.esc(u.title)}</span>`).join("")}
         </div>
       </div>
-      <div class="section-title">🎙️ Behavioral Story Bank (${(DSA.BQ || []).length} Qs)</div>
-      <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="section-title">Behavioral stories</div>
+      <div class="list">
         ${(DSA.BQ || []).map((bq, i) => `<button class="list-item" data-bq="${i}">
           <div>
-            <div class="li-title">${S.doneStories["bq" + i] ? "✅ " : ""}${AC.esc(bq[1])}</div>
-            <div class="li-sub">Theme: ${AC.esc(bq[0])}</div>
+            <div class="li-title">${S.doneStories["bq" + i] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(bq[1])}</div>
+            <div class="li-sub">${AC.esc(bq[0])}</div>
           </div>
-          <span class="pill-badge gold">+55🪙</span>
+          <span class="chev">${AC.ico("chev", 16)}</span>
         </button>`).join("")}
       </div>
     </div>`;
     wireBack(host);
     host.querySelector("#iv-toggle").onclick = (e) => {
       running = !running;
-      e.target.textContent = running ? "⏸ Pause" : "▶ Resume";
+      e.target.textContent = running ? "Pause" : "Resume";
       if (running) {
         timerId = setInterval(() => {
           secs = Math.max(0, secs - 1);
@@ -698,14 +682,14 @@
       b.onclick = () => {
         const i = Number(b.dataset.bq);
         const bq = DSA.BQ[i];
-        AC.openModal(`<div style="display:flex;flex-direction:column;gap:10px">
+        AC.openModal(`<div class="stack-lg">
           <div class="modal-hdr">
-            <span class="pill-badge gold">STAR STORY · ${AC.esc(bq[0].toUpperCase())}</span>
-            <button class="modal-close" id="m-x">✕</button>
+            <span class="pill-badge">${AC.esc(bq[0])}</span>
+            <button class="modal-close" id="m-x"></button>
           </div>
-          <div style="font-size:14px;font-weight:900">${AC.esc(bq[1])}</div>
-          <textarea class="code-editor" style="min-height:110px" placeholder="Situation → Task → Action → Result…"></textarea>
-          <button class="clash-btn green block" id="bq-done">✅ Save Story (+55🪙)</button>
+          <div class="title">${AC.esc(bq[1])}</div>
+          <textarea class="search-input story" placeholder="Situation → Task → Action → Result…"></textarea>
+          <button class="btn primary block" id="bq-done">Save story</button>
         </div>`, (m) => {
           m.querySelector("#m-x").onclick = AC.closeModal;
           m.querySelector("#bq-done").onclick = () => { rewardToast(AC.State.markStudyDone("story", "bq" + i), "STAR Story"); AC.closeModal(); viewInterview(host); };
@@ -721,17 +705,17 @@
     function renderBars(hi = -1, hi2 = -1) {
       const wrap = host.querySelector("#vz-bars");
       if (!wrap) return;
-      wrap.innerHTML = arr.map((v, i) => `<div style="flex:1;height:${v}%;background:${i === hi ? "#fde047" : i === hi2 ? "#fb4cff" : "linear-gradient(180deg,#3ea0ff,#0f62d6)"};border-radius:4px 4px 0 0;transition:height 80ms"></div>`).join("");
+      wrap.innerHTML = arr.map((v, i) => `<i class="${i === hi ? "a" : i === hi2 ? "b" : ""}" style="height:${v}%"></i>`).join("");
     }
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("Visualizer", "Live Animation")}
-      <div class="clash-panel">
-        <div id="vz-bars" style="height:190px;display:flex;align-items:flex-end;gap:3px;padding:8px;background:#060d1e;border-radius:12px"></div>
-        <div class="action-grid-2" style="margin-top:10px">
-          <button class="clash-btn gold sm block" id="vz-bubble">Bubble Sort</button>
-          <button class="clash-btn elixir sm block" id="vz-quick">Quick Sort</button>
+      ${backHeader("Visualizer")}
+      <div class="card">
+        <div class="viz" id="vz-bars"></div>
+        <div class="mt-8 action-grid-2">
+          <button class="btn primary sm block" id="vz-bubble">Bubble sort</button>
+          <button class="btn sm block" id="vz-quick">Quick sort</button>
         </div>
-        <button class="clash-btn blue sm block" id="vz-shuf" style="margin-top:8px">Shuffle Array</button>
+        <button class="mt-8 btn sm block" id="vz-shuf">Shuffle</button>
       </div>
     </div>`;
     wireBack(host);
@@ -772,15 +756,17 @@
 
   // 12. 12-WEEK CAMPAIGN STUDY PLAN
   function viewPlan(host) {
+    let phase = null;
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("12-Week Campaign", "Study Plan")}
-      ${(DSA.WEEKS || []).map((w, i) => `<div class="clash-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <b style="color:#fde68a">Week ${i + 1}: ${AC.esc(w.title || w.t || w[0] || "Stage " + (i + 1))}</b>
-          <span class="pill-badge">Campaign</span>
-        </div>
-        <div style="font-size:12px;color:#cbd5e1;margin-top:4px">${AC.esc(w.focus || w.d || w[1] || JSON.stringify(w).slice(0, 120))}</div>
-      </div>`).join("")}
+      ${backHeader("12-week plan")}
+      ${(DSA.WEEKS || []).map((w, i) => {
+        const hdr = w.phase !== phase ? `<div class="eyebrow mt-8">${AC.esc(w.phase || "")}</div>` : "";
+        phase = w.phase;
+        return `${hdr}<details class="card">
+          <summary class="row"><span class="node">${w.n || i + 1}</span><span class="grow"><span class="item-title">${AC.esc(w.title || "")}</span><div class="small muted">${AC.esc(w.goal || "")}</div></span></summary>
+          <div class="stack mt-16">${(w.items || []).map((it) => `<div class="small">• ${AC.esc(it)}</div>`).join("")}</div>
+        </details>`;
+      }).join("")}
     </div>`;
     wireBack(host);
   }

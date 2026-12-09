@@ -1,29 +1,25 @@
-/* Algo Clash v2: Learning-First Mobile Shell & Router */
+/* Algo Clash: shell, router, profile sheet. */
 (function () {
   const AC = (window.AC = window.AC || {});
-
-  AC.esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  const THEME_KEY = "algoclash:theme";
 
   let toastTimer = null;
   AC.toast = (msg) => {
     const host = document.getElementById("toast-host");
-    if (!host) return;
-    host.innerHTML = `<div class="game-toast show">${AC.esc(msg)}</div>`;
+    host.innerHTML = `<div class="game-toast">${AC.esc(msg)}</div>`;
+    const el = host.firstChild;
+    requestAnimationFrame(() => el.classList.add("show"));
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      const el = host.querySelector(".game-toast");
-      if (el) el.classList.remove("show");
-    }, 2400);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
   };
 
-  AC.floatPop = (text, color = "#fde047") => {
+  AC.floatPop = (text) => {
     const fx = document.getElementById("fx-layer");
-    if (!fx) return;
     const el = document.createElement("div");
     el.className = "float-pop";
-    el.style.left = (35 + Math.random() * 30) + "%";
-    el.style.top = "45%";
-    el.style.color = color;
+    el.style.left = "50%";
+    el.style.top = "40%";
+    el.style.marginLeft = "-40px";
     el.textContent = text;
     fx.appendChild(el);
     setTimeout(() => el.remove(), 950);
@@ -33,38 +29,28 @@
     const layer = document.getElementById("modal-layer");
     const sheet = document.getElementById("modal-sheet");
     sheet.innerHTML = html;
+    sheet.querySelectorAll(".modal-close").forEach((b) => { b.innerHTML = AC.ico("x", 24); b.setAttribute("aria-label", "Close"); });
     layer.hidden = false;
+    sheet.scrollTop = 0;
     if (wire) wire(sheet);
   };
-
-  AC.closeModal = () => {
-    const layer = document.getElementById("modal-layer");
-    if (layer) layer.hidden = true;
-  };
+  AC.closeModal = () => { document.getElementById("modal-layer").hidden = true; };
 
   AC.updateHud = () => {
     const S = AC.State.get();
     document.getElementById("hud-lvl").textContent = S.level;
-    document.getElementById("hud-name").textContent = S.name;
-    document.getElementById("hud-streak").textContent = (S.streak || 1) + "d";
+    document.getElementById("hud-streak").textContent = S.streak || 1;
     document.getElementById("hud-xp").textContent = S.totalXp || 0;
     document.getElementById("hud-gems").textContent = S.gems || 0;
-    const pct = Math.min(100, Math.round((S.xp / AC.State.xpForLevel(S.level)) * 100));
-    document.getElementById("hud-xp-fill").style.width = pct + "%";
-
-    const dotRev = document.getElementById("dot-review");
-    if (dotRev) dotRev.hidden = (S.weakSpots || []).length === 0;
-    const dotBase = document.getElementById("dot-base");
-    if (dotBase) dotBase.hidden = (S.chests || []).length === 0;
+    document.getElementById("dot-review").hidden = (S.weakSpots || []).length === 0;
+    document.getElementById("dot-base").hidden = (S.chests || []).length === 0;
   };
 
-  let currentTab = "learn";
   AC.goTab = (tab, subView = null, opts = {}) => {
-    currentTab = tab;
+    AC.UI.leave();
     document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     const host = document.getElementById("screen-host");
     host.scrollTop = 0;
-
     if (tab === "learn") AC.Campaign.renderLearn(host);
     else if (tab === "duel") AC.Duel.renderDuel(host);
     else if (tab === "review") AC.Review.renderReview(host);
@@ -73,49 +59,65 @@
     AC.updateHud();
   };
 
-  document.querySelectorAll("[data-ico]").forEach((el) => {
-    el.innerHTML = AC.ico(el.dataset.ico, Number(el.dataset.size || 16));
-  });
+  function applyTheme(pref) {
+    const t = pref === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : pref;
+    document.documentElement.dataset.theme = t;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = t === "dark" ? "#17181c" : "#ffffff";
+    if (window.AndroidShell) window.AndroidShell.setDark(t === "dark");
+  }
+  const themePref = () => { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(themePref()));
+  applyTheme(themePref());
 
-  document.querySelectorAll(".nav-tab").forEach((btn) => {
-    btn.onclick = () => {
-      AC.Audio.click();
-      AC.goTab(btn.dataset.tab);
-    };
-  });
-
-  const soundBtn = document.getElementById("btn-sound");
-  const syncSoundIco = () => { soundBtn.innerHTML = AC.ico(AC.Audio.muted ? "soundOff" : "soundOn", 16); };
-  syncSoundIco();
-  soundBtn.onclick = () => { AC.Audio.toggle(); syncSoundIco(); };
-
-  document.getElementById("modal-backdrop").onclick = AC.closeModal;
-
-  document.getElementById("hud-profile").onclick = () => {
+  function openProfile() {
     AC.Audio.click();
     const S = AC.State.get();
     const sum = AC.State.masterySummary();
-    AC.openModal(`<div style="display:flex;flex-direction:column;gap:12px">
+    const need = AC.State.xpForLevel(S.level);
+    const pct = Math.min(100, Math.round((S.xp / need) * 100));
+    const pref = themePref();
+    AC.openModal(`<div class="stack-lg">
       <div class="modal-hdr">
-        <div style="font-family:var(--font-display);font-size:17px;font-weight:900">Mastery Profile</div>
-        <button class="modal-close" id="m-x">✕</button>
-      </div>
-      <div class="clash-panel">
-        <div style="font-size:13px;font-weight:800">Level ${S.level} · ${S.totalXp} Total XP</div>
-        <div style="font-size:12px;color:#cbd5e1;margin-top:4px">
-          Streak: ${S.streak}d · Boss Floor: F${S.bestBossFloor} · Best Combo: ${S.comboBest}x
+        <div>
+          <div class="eyebrow">Profile</div>
+          <div class="display">Level ${S.level}</div>
         </div>
-        <div style="font-size:12px;color:#4ade80;margin-top:4px">
-          Overall Study Mastery: ${sum.done} / ${sum.total} items
+        <button class="modal-close" id="m-x"></button>
+      </div>
+      <div class="stack">
+        <div class="bar thick"><i style="width:${pct}%"></i></div>
+        <div class="small faint num">${S.xp} / ${need} XP to level ${S.level + 1}</div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-tile"><div class="v">${S.streak || 1}</div><div class="small faint">Day streak</div></div>
+        <div class="stat-tile"><div class="v">${sum.done}</div><div class="small faint">Items done</div></div>
+        <div class="stat-tile"><div class="v">${S.bestBossFloor || 1}</div><div class="small faint">Best floor</div></div>
+      </div>
+      <div class="stack">
+        <div class="eyebrow">Theme</div>
+        <div class="seg fill" id="p-theme">
+          ${["auto", "light", "dark"].map((t) => `<button data-t="${t}" class="${pref === t ? "active" : ""}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}
         </div>
       </div>
-      <button class="clash-btn gold block" id="p-ok">Close</button>
+      <button class="btn block" id="p-sound">${AC.ico(AC.Audio.muted ? "soundOff" : "soundOn", 20)} Sound ${AC.Audio.muted ? "off" : "on"}</button>
     </div>`, (m) => {
       m.querySelector("#m-x").onclick = AC.closeModal;
-      m.querySelector("#p-ok").onclick = AC.closeModal;
+      m.querySelectorAll("[data-t]").forEach((b) => {
+        b.onclick = () => {
+          try { localStorage.setItem(THEME_KEY, b.dataset.t); } catch (e) {}
+          applyTheme(b.dataset.t);
+          m.querySelectorAll("[data-t]").forEach((x) => x.classList.toggle("active", x === b));
+        };
+      });
+      m.querySelector("#p-sound").onclick = () => { AC.Audio.toggle(); AC.closeModal(); openProfile(); };
     });
-  };
+  }
 
-  AC.updateHud();
+  document.querySelectorAll("[data-ico]").forEach((el) => { el.innerHTML = AC.ico(el.dataset.ico, Number(el.dataset.size || 20)); });
+  document.querySelectorAll(".nav-tab").forEach((btn) => { btn.onclick = () => { AC.Audio.click(); AC.goTab(btn.dataset.tab); }; });
+  document.getElementById("modal-backdrop").onclick = AC.closeModal;
+  document.getElementById("hud-profile").onclick = openProfile;
+
   AC.goTab("learn");
 })();

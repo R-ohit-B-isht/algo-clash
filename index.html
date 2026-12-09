@@ -5,69 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0a162e">
-<title>Algo Clash · Learn DSA, SQL & System Design</title>
-<meta name="description" content="Interactive mobile learning RPG for mastering Data Structures, Algorithms, SQL, and System Design — bite-sized quests, code-block assembly, knowledge boss duels, and spaced repetition.">
+<meta name="theme-color" content="#ffffff">
+<title>Algo Clash</title>
+<meta name="description" content="Learn data structures, algorithms, SQL and system design in short interactive lessons.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f62d6'/%3E%3Cpath d='M6 22l3-11 7 5 7-5 3 11z' fill='%23fbbf24' stroke='%23091326' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="icon" href="icon-192.png">
+<script>(function(){try{var t=localStorage.getItem("algoclash:theme")||"auto";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()</script>
 <link rel="stylesheet" href="game/game.css">
 </head>
 <body>
 <div class="device-stage">
   <div class="phone-shell" id="app">
     <header class="top-hud" id="top-hud">
-      <div class="hud-profile" id="hud-profile" role="button" tabindex="0" title="Mastery Profile">
-        <div class="lvl-shield" id="hud-lvl">1</div>
-        <div class="profile-meta">
-          <div class="player-name" id="hud-name">Learner</div>
-          <div class="xp-track"><div class="xp-fill" id="hud-xp-fill"></div></div>
-        </div>
+      <div class="stat-row">
+        <span class="stat flame" title="Day streak"><span data-ico="flame" data-size="20"></span><span id="hud-streak">1</span></span>
+        <span class="stat xp" title="Total XP"><span data-ico="bolt" data-size="20"></span><span id="hud-xp">0</span></span>
+        <span class="stat gem" title="Gems"><span data-ico="gem" data-size="20"></span><span id="hud-gems">0</span></span>
       </div>
-      <div class="hud-resources">
-        <div class="res-pill gold" title="Daily Streak">
-          <span class="res-ico" data-ico="bolt"></span>
-          <span class="res-val" id="hud-streak">1d</span>
-        </div>
-        <div class="res-pill elixir" title="Mastery XP">
-          <span class="res-ico" data-ico="crown"></span>
-          <span class="res-val" id="hud-xp">0</span>
-        </div>
-        <div class="res-pill gems" title="Gems">
-          <span class="res-ico" data-ico="gem"></span>
-          <span class="res-val" id="hud-gems">0</span>
-        </div>
-      </div>
-      <div class="hud-actions">
-        <button class="hud-icon-btn" id="btn-sound" aria-label="Toggle sound" title="Sound"></button>
-      </div>
+      <button class="profile-btn" id="hud-profile" aria-label="Profile and settings">
+        <span class="lvl" id="hud-lvl">1</span><span>Level</span>
+      </button>
     </header>
 
     <main class="screen-host" id="screen-host" tabindex="-1"></main>
 
     <nav class="bottom-nav" id="bottom-nav" aria-label="Navigation">
-      <button class="nav-tab active" data-tab="learn">
-        <span class="nav-ico" data-ico="target" data-size="22"></span>
-        <span class="nav-lbl">Learn</span>
-      </button>
-      <button class="nav-tab" data-tab="duel">
-        <span class="nav-ico" data-ico="battle" data-size="22"></span>
-        <span class="nav-lbl">Duel</span>
-      </button>
-      <button class="nav-tab" data-tab="review">
-        <span class="nav-ico" data-ico="bolt" data-size="22"></span>
-        <span class="nav-lbl">Review</span>
-        <span class="nav-dot" id="dot-review" hidden></span>
-      </button>
-      <button class="nav-tab" data-tab="base">
-        <span class="nav-ico" data-ico="village" data-size="22"></span>
-        <span class="nav-lbl">Citadel</span>
-        <span class="nav-dot" id="dot-base" hidden></span>
-      </button>
-      <button class="nav-tab" data-tab="codex">
-        <span class="nav-ico" data-ico="codex" data-size="22"></span>
-        <span class="nav-lbl">Codex</span>
-      </button>
+      <button class="nav-tab active" data-tab="learn"><span class="nav-ico" data-ico="learn" data-size="24"></span><span>Learn</span></button>
+      <button class="nav-tab" data-tab="duel"><span class="nav-ico" data-ico="duel" data-size="24"></span><span>Duel</span></button>
+      <button class="nav-tab" data-tab="review"><span class="nav-ico" data-ico="review" data-size="24"></span><span>Review</span><span class="nav-dot" id="dot-review" hidden></span></button>
+      <button class="nav-tab" data-tab="base"><span class="nav-ico" data-ico="progress" data-size="24"></span><span>Progress</span><span class="nav-dot" id="dot-base" hidden></span></button>
+      <button class="nav-tab" data-tab="codex"><span class="nav-ico" data-ico="library" data-size="24"></span><span>Library</span></button>
     </nav>
 
     <div class="modal-layer" id="modal-layer" hidden>
@@ -101,6 +69,7 @@
 <script src="game/icons.js"></script>
 <script src="game/audio.js"></script>
 <script src="game/state.js"></script>
+<script src="game/ui.js"></script>
 <script src="game/campaign.js"></script>
 <script src="game/duel.js"></script>
 <script src="game/review.js"></script>
