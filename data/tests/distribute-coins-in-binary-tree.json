@@ -1,0 +1,1 @@
+[{"args":"tree([1])","expect":"0"},{"args":"tree([0,2])","expect":"1"},{"args":"tree([0,0,None,None,2,2])","expect":"4"},{"args":"tree([0,0,None,3])","expect":"3"},{"args":"tree([2,0])","expect":"1"}]

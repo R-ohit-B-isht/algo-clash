@@ -1,0 +1,1 @@
+[{"args":"'782858493'","expect":"False"},{"args":"'0'","expect":"False"},{"args":"'00'","expect":"False"},{"args":"'7281082408'","expect":"False"},{"args":"'01000'","expect":"True"},{"args":"'1110'","expect":"True"},{"args":"'01110'","expect":"True"}]

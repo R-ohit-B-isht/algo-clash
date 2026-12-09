@@ -1,0 +1,1 @@
+[{"args":"'ee', 'ee'","expect":"True"},{"args":"'bbaba', 'n'","expect":"False"},{"args":"'abaaa', '*n.b'","expect":"False"},{"args":"'bc', 'cb'","expect":"False"},{"args":"'fcb', 'n'","expect":"False"},{"args":"'c', 'c'","expect":"True"},{"args":"'fcbcc', '.....'","expect":"True"},{"args":"'addaa', 'a.daa'","expect":"True"}]

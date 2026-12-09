@@ -1,0 +1,208 @@
+/* Design lab problems. Each one states request types, load suites and constraints; js/labsim.js grades a drawn design against them. */
+window.DSA = window.DSA || {};
+(function () {
+  const N = (id, kind, x, y, type, n, opts, name) => ({ id, kind, x, y, type, n: n || 1, opts: opts || {}, name });
+  window.DSA.LAB = [
+    {
+      id: "url-shortener", title: "URL shortener", diff: "Medium", lesson: "url-shortener",
+      ask: "Turn long URLs into short codes and redirect anyone who follows them.",
+      brief: "Design a service that turns long URLs into short codes and redirects anyone who follows them.\n\nA mapping never changes once it is created. The only later change is a **takedown**, which retires a code and must stop redirects quickly.",
+      palette: ["client", "cdn", "lb", "app", "cache", "db", "id"],
+      data: { records: 20e9, bytes: 210, zipf: 1.0, overhead: 1.4 },
+      flows: [
+        { id: "redirect", method: "GET", path: "/{code}", desc: "Look up a short code and redirect to the long URL.", kind: "read", p99: 40, appMs: [1, 4], cdn: true, steps: [{ op: "read", store: "db", cached: true, immutable: true }] },
+        { id: "create", method: "POST", path: "/links", desc: "Create a short code for a long URL.", kind: "write", p99: 150, appMs: [2, 8], steps: [
+          { op: "id", lease: true, per: 0.001, when: (a) => a.opts.codegen === "leased" },
+          { op: "write", store: "db", serial: true, when: (a) => a.opts.codegen === "counter" },
+          { op: "write", store: "db" }] },
+      ],
+      suites: [
+        { id: "steady", name: "Weekday steady", desc: "Normal daytime traffic for an hour.", rates: { redirect: 10000, create: 100 } },
+        { id: "spike", name: "Viral spike", desc: "One link lands on a major feed. Redirects triple, and 60% of them are for that single code.", rates: { redirect: 30000, create: 120 }, shape: "spike", hot: 0.6 },
+        { id: "cachedown", name: "Cache node lost", desc: "Steady traffic. At minute 20 one cache node dies and comes back empty.", rates: { redirect: 10000, create: 100 }, fail: { kind: "cache" } },
+        { id: "dbdown", name: "Database node lost", desc: "Steady traffic. From minute 20 to 40 one replica of the busiest shard is down.", rates: { redirect: 10000, create: 100 }, fail: { kind: "db" } },
+      ],
+      limits: { stale: 60, rf: 3, rpo0: true, budget: 7.5 },
+      constraints: ["A takedown stops redirects within 60 s (eventual consistency, at most 60 s stale).", "No acknowledged write is lost: 3 copies with quorum acknowledgement.", "Hold 20B live records of about 210 bytes (4.2 TB before indexes).", "Creating a code never overwrites an existing mapping.", "Stay within $7.50 per hour."],
+      db: { keys: [
+        { id: "creator", name: "Creator ID", point: { redirect: false }, skew: 3 },
+        { id: "code", name: "Short code", point: {}, skew: 1 },
+        { id: "created", name: "Creation time", point: { redirect: false }, writeHot: true }] },
+      opts: { app: [["codegen", "Code generation", [["counter", "Single global counter"], ["random", "Random base62 + unique retry"], ["leased", "Allocator-leased ranges"]], "counter"]] },
+      spofOk: (n, d) => n.kind === "id",
+      checks: [({ d, plans, dbs, key }) => {
+        const pl = plans.create; if (!pl.ok) return null; const a = pl.subs[0].app, db = dbs[0], mode = a.opts.codegen;
+        const bad = mode === "random" && db && key(db).id !== "code";
+        const k = db && key(db), sc = k && k.point.redirect === false;
+        return [{ name: "A redirect reads one shard, however many shards there are", ok: !sc, node: db && db.id, why: sc ? `${db.name} is partitioned by ${k.name}, but a redirect arrives with only the short code. The service cannot tell which shard holds the row, so each lookup is sent to all ${db.n} shard${db.n > 1 ? "s" : ""}: every shard carries the full read rate and the request waits for the slowest one.` : "" },
+          { name: "A new code never overwrites an existing mapping", ok: !bad, node: db && db.id, why: bad ? `Random codes need a uniqueness check on insert. With ${db.name} partitioned by ${key(db).name}, the same code can be written to two different shards and neither insert sees the other. Partition by short code, or allocate codes from a counter or leased ranges.` : "" }];
+      }],
+      ref: { nodes: [N("c", "client", 40, 120), N("cdn", "cdn", 40, 300, null, 1, { ttl: 60 }), N("lb", "lb", 250, 300, "lb.small", 2), N("app", "app", 460, 300, "app.large", 4, { serves: "all", codegen: "leased" }), N("ca", "cache", 680, 180, "cache.large", 2, { ttl: 86400, inval: "write" }), N("db", "db", 680, 300, "db.large", 2, { key: "code", rf: 3, ack: "quorum" }), N("id", "id", 680, 420, "id.small", 2)], edges: [["c", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "ca"], ["app", "db"], ["app", "id"]] },
+      mutations: [
+        ["partition by creator", (d, n) => (n("db").opts.key = "creator"), "sent to all"],
+        ["partition by time", (d, n) => (n("db").opts.key = "created"), "sent to all"],
+        ["no cache, no cdn", (d) => { d.nodes = d.nodes.filter((x) => !["ca", "cdn"].includes(x.id)); d.edges = d.edges.filter((e) => !e.includes("ca") && !e.includes("cdn")).concat([["c", "lb"]]); }, "Viral spike"],
+        ["one app instance", (d, n) => (n("app").n = 1), "single"],
+        ["rf 1", (d, n) => (n("db").opts.rf = 1), "Database node lost"],
+        ["rf 2 quorum", (d, n) => (n("db").opts.rf = 2), "quorum"],
+        ["async ack", (d, n) => (n("db").opts.ack = "async"), "RPO"],
+        ["cache ttl only 24h", (d, n) => (n("ca").opts.inval = "ttl"), "Staleness"],
+        ["cdn ttl 1h", (d, n) => (n("cdn").opts.ttl = 3600), "Staleness"],
+        ["one small shard", (d, n) => { n("db").type = "db.small"; n("db").n = 1; }, "Storage"],
+        ["random codes on creator key", (d, n) => { n("app").opts.codegen = "random"; n("db").opts.key = "creator"; }, "overwrites"],
+        ["no db edge", (d) => (d.edges = d.edges.filter((e) => e[1] !== "db")), "not connected"],
+        ["too few app servers", (d, n) => (n("app").n = 2), "capacity"],
+        ["gold plated", (d, n) => { n("db").type = "db.xlarge"; }, "Cost"],
+      ],
+      solution: "**Shape of the load.** Redirects outnumber creates 100 to 1 and a mapping is immutable, so this is a read path to protect with caches and a small write path to keep correct.\n\n**Partition key.** Redirects arrive with only the short code. Partition by anything else and the service cannot tell which shard holds the row, so every lookup is sent to all shards: each shard carries the full read rate and the request waits for the slowest one. Partitioning by short code makes every read and every uniqueness check a single-shard operation.\n\n**Storage sets the shard count.** 20B × 210 B is 4.2 TB, about 5.9 TB with indexes, and a shard should stay under 80% full. Size for storage first, then check throughput.\n\n**Caching.** Popularity is heavily skewed, so a cache holding a small fraction of the keys answers most lookups. Because a mapping never changes, entries can live for a day, but then a takedown must delete the key explicitly; relying on a 24 h TTL breaks the 60 s rule. The CDN cannot be told to delete, so its TTL must itself be at most 60 s.\n\n**The viral link.** One code takes 60% of the traffic. Adding shards does not help, since one key lives on one shard. The CDN and cache absorb it: after the first miss the hot code is answered at the edge.\n\n**Losing a cache node.** With one node, a restart sends every lookup to the database at once. Two nodes halve the cold share, and the database is sized to take that.\n\n**Durability.** Three copies with quorum acknowledgement: a write is confirmed once two copies have it, so losing any one node loses nothing and writes continue. With two copies and quorum, losing one blocks writes.\n\n**Code generation.** A single counter row serialises every create behind one lock. Random codes work when the insert is conditional and the table is partitioned by code. Leased ranges give each application server a block of a thousand ids to hand out locally, so the allocator is touched once per thousand creates and a short allocator outage goes unnoticed.",
+    },
+    {
+      id: "kv-store", title: "Key-value store", diff: "Easy",
+      ask: "Get and put small values by key, with reads that always see the latest write.",
+      brief: "Design a store that reads and writes small values by key for other services in the company.\n\nA caller that writes a value and then reads it must get the new value back, so a stale answer is a bug here. Start from this problem if the lab is new to you: it has the fewest moving parts.",
+      palette: ["client", "lb", "app", "cache", "db"],
+      data: { records: 2e9, bytes: 600, zipf: 0.8, overhead: 1.4 },
+      flows: [
+        { id: "get", method: "GET", path: "/kv/{key}", desc: "Return the value stored under a key.", kind: "read", p99: 30, appMs: [0.5, 2], steps: [{ op: "read", store: "db", cached: true }] },
+        { id: "put", method: "PUT", path: "/kv/{key}", desc: "Store a value under a key.", kind: "write", p99: 60, appMs: [0.5, 2], steps: [{ op: "write", store: "db" }] },
+      ],
+      suites: [
+        { id: "steady", name: "Steady load", desc: "Typical traffic from the calling services.", rates: { get: 8000, put: 800 } },
+        { id: "batch", name: "Nightly batch", desc: "A batch job triples the write rate for the whole hour.", rates: { get: 3000, put: 2500 } },
+        { id: "dbdown", name: "Database node lost", desc: "Steady traffic. From minute 20 to 40 one replica of the busiest shard is down.", rates: { get: 8000, put: 800 }, fail: { kind: "db" } },
+      ],
+      limits: { stale: 0.5, rf: 3, rpo0: true, budget: 10, strongReads: true },
+      constraints: ["Read your own write: a read may be at most 0.5 s behind the latest acknowledged write.", "No acknowledged write is lost: 3 copies with quorum acknowledgement.", "Hold 2B records of about 600 bytes (1.2 TB before indexes).", "Stay within $10 per hour."],
+      db: { keys: [{ id: "tenant", name: "Calling service", point: {}, skew: 4 }, { id: "key", name: "Key", point: {}, skew: 1 }, { id: "time", name: "Write time", point: { get: false }, writeHot: true }] },
+      ref: { nodes: [N("c", "client", 40, 200), N("lb", "lb", 250, 200, "lb.small", 2), N("app", "app", 460, 200, "app.xlarge", 2), N("db", "db", 680, 200, "db.large", 4, { key: "key", rf: 3, ack: "quorum" })], edges: [["c", "lb"], ["lb", "app"], ["app", "db"]] },
+      mutations: [
+        ["cache with 60 s ttl", (d) => { d.nodes.push(N("ca", "cache", 680, 80, "cache.small", 2, { ttl: 60, inval: "ttl" }, "Cache")); d.edges.push(["app", "ca"]); }, "Staleness"],
+        ["partition by tenant", (d, n) => (n("db").opts.key = "tenant"), "Nightly batch"],
+        ["partition by time", (d, n) => (n("db").opts.key = "time"), "Nightly batch"],
+        ["two shards", (d, n) => (n("db").n = 2), "Nightly batch"],
+        ["async replication", (d, n) => (n("db").opts.ack = "async"), "RPO"],
+        ["one lb", (d, n) => (n("lb").n = 1), "single"],
+      ],
+      solution: "**No cache.** The usual reflex is to put a cache in front of the database. Here a read must reflect the latest write, and a cache entry that waits for its TTL is stale for that long. A cache that deletes the key on every write would pass, but with writes a large share of the traffic it adds a hop and a failure mode for little gain. The database can carry this read rate directly.\n\n**Partition by key.** Every request names exactly one key, so hashing the key spreads both reads and writes evenly. Partitioning by calling service puts the busiest service's traffic on a few shards. Partitioning by write time sends every new write to the newest shard, so write capacity is that of one shard no matter how many you add.\n\n**Shard count comes from writes.** Replicas add read capacity, but every write must be applied on every copy, so write throughput per shard does not grow with replication. The batch suite's 2,500 writes/s divided by what one shard can take, with headroom, sets the count; storage (1.7 TB with indexes) needs far fewer.\n\n**Quorum writes, three copies.** A write is acknowledged once two of three copies have it. Losing a node loses nothing and writes continue. Reads that must be current go to a quorum as well, which is why the model gives a strongly consistent read the capacity of one replica, not three.",
+    },
+    {
+      id: "rate-limiter", title: "Rate limiter", diff: "Easy",
+      ask: "Decide, for every API call, whether the caller is over its limit.",
+      brief: "Design the service an API gateway calls before every request to ask: is this caller over its limit?\n\nEach decision increments a counter for the caller's current time window and compares it with the caller's limit. Limits are **rules** that an operator edits now and then. Counters are short-lived: losing a few seconds of counts is acceptable, a slow answer is not, because this check sits in front of every API call.",
+      palette: ["client", "lb", "app", "cache", "db"],
+      data: { records: 5e6, bytes: 300, zipf: 1.1, overhead: 1.4 },
+      flows: [
+        { id: "check", method: "POST", path: "/check", desc: "Increment the caller's window counter and return allow or deny.", kind: "read", p99: 10, appMs: [0.3, 1.2], weight: 0.25, steps: [{ op: "kv", store: "cache", per: 1, when: (a) => a.opts.counter === "cache" }, { op: "write", store: "db", when: (a) => a.opts.counter === "db" }, { op: "read", store: "db", cached: true, when: (a) => a.opts.rules !== "local" }] },
+        { id: "rule", method: "PUT", path: "/rules/{caller}", desc: "An operator changes a caller's limit.", kind: "write", p99: 200, appMs: [2, 8], steps: [{ op: "write", store: "db" }] },
+      ],
+      suites: [
+        { id: "steady", name: "Steady load", desc: "Normal API traffic.", rates: { check: 40000, rule: 2 } },
+        { id: "abuse", name: "One abusive caller", desc: "A single caller floods the API: traffic doubles and half of it is that one caller.", rates: { check: 80000, rule: 2 }, shape: "spike", hot: 0.5 },
+        { id: "cachedown", name: "Cache node lost", desc: "Steady traffic. At minute 20 one cache node dies and comes back empty.", rates: { check: 40000, rule: 2 }, fail: { kind: "cache" } },
+      ],
+      limits: { stale: 60, rf: 2, budget: 5 },
+      constraints: ["A decision adds at most 10 ms at p99.", "A changed rule takes effect within 60 s.", "Rules are kept in 2 copies. Counters may be lost on a node failure.", "Stay within $5 per hour."],
+      db: { keys: [{ id: "caller", name: "Caller ID", point: {}, skew: 1 }, { id: "region", name: "Region", point: {}, skew: 3 }] },
+      opts: { app: [["counter", "Window counters live in", [["db", "The database (one write per check)"], ["cache", "The cache (atomic increment with expiry)"]], "db"], ["rules", "Rules are read from", [["store", "The cache or database on every check"], ["local", "A copy in each server, refreshed every 30 s"]], "store"]] },
+      checks: [({ plans, used }) => { const pl = plans.check; if (!pl.ok) return null; const a = pl.subs[0].app, ca = used.find((n) => n.kind === "cache"), bad = a.opts.counter === "cache" && ca && ca.n < 2; return { name: "Losing one cache node does not reset every caller's counter", ok: !bad, node: ca && ca.id, why: bad ? `${ca.name} is a single node holding every counter. When it restarts, every caller starts from zero and anyone over their limit is let through at once. Two or more nodes limit the loss to the callers on the failed node.` : "" }; }],
+      ref: { nodes: [N("c", "client", 40, 200), N("lb", "lb", 250, 200, "lb.large", 2), N("app", "app", 460, 200, "app.xlarge", 4, { counter: "cache", rules: "local" }), N("ca", "cache", 680, 110, "cache.large", 3, { ttl: 60, inval: "ttl" }), N("db", "db", 680, 290, "db.small", 1, { key: "caller", rf: 2, ack: "quorum" })], edges: [["c", "lb"], ["lb", "app"], ["app", "ca"], ["app", "db"]] },
+      mutations: [
+        ["counters in db", (d, n) => (n("app").opts.counter = "db"), "Steady load"],
+        ["one cache node", (d, n) => (n("ca").n = 1), "counter"],
+        ["one app", (d, n) => (n("app").n = 1), "single"],
+        ["no cache edge", (d) => (d.edges = d.edges.filter((e) => e[1] !== "ca")), "not connected"],
+        ["rf 1", (d, n) => (n("db").opts.rf = 1), "Durability"],
+      ],
+      solution: "**Two kinds of data.** Rules are small, change rarely and must not be lost. Counters change on every request, expire within a minute and may be lost. Treating them the same is the mistake to avoid.\n\n**Counters in the cache.** Putting the counter in the database means one durable write per API call: 40,000 writes a second, each replicated, to protect a number that expires in a minute. An in-memory store does the increment-and-expire as one atomic operation in well under a millisecond.\n\n**Rules in each server.** Reading the rule from a store on every check adds a network hop to the hot path. A few million rules fit in memory, so each server keeps a copy and refreshes it every 30 s, inside the 60 s limit. The database then sees only operator edits and refreshes.\n\n**The abusive caller.** Half the traffic is one key, and one key lives on one cache node however many nodes there are. Size a node so that it can take the hot caller's whole rate plus its share of the rest. In a real system you would also deny that caller locally for the remainder of the window once it is over, so its requests stop reaching the cache at all.\n\n**Cache failure.** With one node, a restart forgets every counter at once. With several, only the callers hashed to the lost node restart from zero.",
+    },
+    {
+      id: "image-hosting", title: "Image hosting", diff: "Medium",
+      ask: "Accept image uploads and serve them to a large audience.",
+      brief: "Design a service where users upload images and anyone with the link can view them.\n\nAn image is a few hundred kilobytes of bytes plus a small **metadata** row (owner, size, content type, where the bytes are). An image never changes after upload; a user can delete it.",
+      palette: ["client", "cdn", "lb", "app", "cache", "db", "blob"],
+      data: { records: 4e9, bytes: 400, zipf: 0.9, overhead: 1.4 },
+      flows: [
+        { id: "view", method: "GET", path: "/i/{id}", desc: "Return the image bytes.", kind: "read", p99: 200, appMs: [1, 4], cdn: true, steps: [{ op: "read", store: "db", cached: true, immutable: true }, { op: "read", store: "blob" }] },
+        { id: "upload", method: "POST", path: "/images", desc: "Store a new image and return its link.", kind: "write", p99: 600, appMs: [8, 40], weight: 4, steps: [{ op: "write", store: "blob" }, { op: "write", store: "db" }] },
+      ],
+      suites: [
+        { id: "steady", name: "Daytime", desc: "Normal browsing and uploading.", rates: { view: 20000, upload: 200 } },
+        { id: "viral", name: "One image goes viral", desc: "Views triple and 70% of them are for one image.", rates: { view: 60000, upload: 250 }, shape: "spike", hot: 0.7 },
+        { id: "dbdown", name: "Database node lost", desc: "Daytime traffic. From minute 20 to 40 one replica of the busiest shard is down.", rates: { view: 20000, upload: 200 }, fail: { kind: "db" } },
+      ],
+      limits: { stale: 300, rf: 3, rpo0: true, budget: 8 },
+      constraints: ["A deleted image stops being served within 5 minutes.", "Metadata is kept in 3 copies with quorum acknowledgement.", "Image bytes do not go in the database.", "Hold metadata for 4B images (about 400 bytes each).", "Stay within $8 per hour."],
+      db: { keys: [{ id: "owner", name: "Owner ID", point: { view: false }, skew: 3 }, { id: "image", name: "Image ID", point: {}, skew: 1 }] },
+      ref: { nodes: [N("c", "client", 40, 120), N("cdn", "cdn", 40, 300, null, 1, { ttl: 60 }), N("lb", "lb", 250, 300, "lb.small", 2), N("app", "app", 460, 300, "app.xlarge", 4), N("ca", "cache", 680, 180, "cache.small", 2, { ttl: 86400, inval: "write" }), N("db", "db", 680, 300, "db.large", 2, { key: "image", rf: 3, ack: "quorum" }), N("bl", "blob", 680, 420)], edges: [["c", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "ca"], ["app", "db"], ["app", "bl"]] },
+      mutations: [
+        ["no cdn", (d) => { d.nodes = d.nodes.filter((x) => x.id !== "cdn"); d.edges = d.edges.filter((e) => !e.includes("cdn")).concat([["c", "lb"]]); }, "viral"],
+        ["no object store", (d) => (d.edges = d.edges.filter((e) => e[1] !== "bl")), "object store"],
+        ["partition by owner", (d, n) => (n("db").opts.key = "owner"), "Database"],
+        ["cdn ttl 1h", (d, n) => (n("cdn").opts.ttl = 3600), "Staleness"],
+        ["small shards", (d, n) => (n("db").type = "db.small"), "Storage"],
+      ],
+      solution: "**Bytes and metadata are different problems.** A database is built for small rows it can index and replicate. Image bytes are large, never updated, and read as a whole, which is exactly what an object store is for. The database keeps a 400-byte row pointing at the object.\n\n**The CDN does most of the work.** Images are immutable and popular ones are requested constantly, so the edge answers most views without touching your servers. The viral suite is the proof: with a CDN the hot image is served at the edge after its first request each minute; without one, tripled traffic lands on the application tier and the object store read sits on every request.\n\n**Deletes bound the edge TTL.** A deleted image must disappear within 5 minutes, and an edge cannot be told to forget in this model, so its TTL has to be at most 5 minutes. The metadata cache can keep entries for a day because the service deletes the key when the image is deleted.\n\n**Partition by image id.** A view arrives with only the image id. Partitioned by owner, every lookup would be sent to all shards.\n\n**Upload order.** Write the bytes first, then the metadata row. If the second step fails you are left with an unreferenced object that a sweep can remove. The other order leaves a row pointing at nothing, which users see as a broken image.",
+    },
+    {
+      id: "leaderboard", title: "Gaming leaderboard", diff: "Medium",
+      ask: "Take a stream of score updates and serve each player's rank and the top list.",
+      brief: "Design the leaderboard for an online game. Game servers report a score after every match; players open the leaderboard to see the top list and their own position.\n\nA player tolerates a board that is a few seconds behind. Nobody tolerates a lost score.",
+      palette: ["client", "lb", "app", "cache", "db", "queue", "worker"],
+      data: { records: 3e8, bytes: 120, zipf: 1.2, overhead: 1.4 },
+      flows: [
+        { id: "board", method: "GET", path: "/boards/{id}", desc: "Return the top list and the caller's rank.", kind: "read", p99: 50, appMs: [1, 4], steps: [{ op: "read", store: "db", cached: true }] },
+        { id: "score", method: "POST", path: "/scores", desc: "Record a match result.", kind: "write", p99: 10, appMs: [1, 3], steps: [{ op: "write", store: "db", async: true, lag: 10 }] },
+      ],
+      suites: [
+        { id: "steady", name: "Evening play", desc: "A normal evening.", rates: { board: 6000, score: 400 } },
+        { id: "event", name: "Tournament", desc: "A tournament starts: score reports rise sixfold for half an hour.", rates: { board: 12000, score: 2400 }, shape: "spike" },
+        { id: "workerdown", name: "Worker lost", desc: "Evening traffic. From minute 20 to 40 one worker machine is down.", rates: { board: 6000, score: 400 }, fail: { kind: "worker" } },
+      ],
+      limits: { stale: 10, rf: 3, rpo0: true, budget: 17 },
+      constraints: ["The board is at most 10 s behind the reported scores.", "No acknowledged score is lost: 3 copies with quorum acknowledgement.", "A game server waits at most 10 ms (p99) for its report to be accepted.", "Hold 300M player rows.", "Stay within $17 per hour."],
+      db: { keys: [{ id: "board", name: "Board ID", point: {}, skew: 2 }, { id: "player", name: "Player ID", point: { board: false }, skew: 1 }] },
+      ref: { nodes: [N("c", "client", 40, 240), N("lb", "lb", 250, 240, "lb.small", 2), N("app", "app", 460, 240, "app.xlarge", 3), N("ca", "cache", 680, 120, "cache.small", 2, { ttl: 10, inval: "ttl" }), N("q", "queue", 680, 240, "q.large", 1), N("w", "worker", 890, 240, "w.large", 3), N("db", "db", 890, 400, "db.large", 6, { key: "board", rf: 3, ack: "quorum" })], edges: [["c", "lb"], ["lb", "app"], ["app", "ca"], ["app", "q"], ["q", "w"], ["w", "db"], ["app", "db"]] },
+      mutations: [
+        ["no queue: direct writes", (d) => (d.edges = d.edges.filter((e) => e[1] !== "q")), "POST /scores"],
+        ["small workers", (d, n) => (n("w").type = "w.small"), "behind"],
+        ["one worker", (d, n) => (n("w").n = 1), "single"],
+        ["cache ttl 10 min", (d, n) => (n("ca").opts.ttl = 600), "Staleness"],
+        ["no cache", (d) => (d.edges = d.edges.filter((e) => e[1] !== "ca")), "GET"],
+      ],
+      solution: "**Put a queue between the report and the write.** A game server must get its answer within 10 ms, and a durable write that waits for a quorum of replicas takes longer than that at the tail. Appending to a queue takes a millisecond or two, so the server is released at once and workers apply the score to the database a moment later. The cost is delay, and the constraint says how much is allowed: 10 s.\n\n**A queue does not add capacity.** It evens out bursts that last seconds. The tournament lasts half an hour, so the workers and the database must still keep up with the tournament rate; if they process slower than reports arrive, the backlog grows every minute and the board falls further behind. Size the workers for the peak plus one spare machine, so losing one does not break the 10 s limit.\n\n**Cache the board briefly.** Thousands of players request the same few boards. A 10 s TTL means each board is computed about once every 10 s however many people ask, and it never shows anything older than the staleness limit.\n\n**Partition by board.** A board read needs every score for that board, so they must live together. Partitioned by player, a single board read would have to ask every shard. The price is skew: popular boards make some shards busier, which the shard count has to absorb.\n\n**Durability lives in two places.** The score is acknowledged when the queue has it, so the queue must be durable and the worker must only remove a message after the database write succeeds.",
+    },
+    {
+      id: "ticket-booking", title: "Ticket booking", diff: "Hard", lesson: "flash-sale",
+      ask: "Sell a fixed number of seats without ever selling one twice.",
+      brief: "Design the booking path for concert tickets. Buyers browse an event's seat map and reserve a seat; a reservation holds the seat while they pay.\n\nThe hard part is the on-sale moment for a popular show: most of the traffic targets one event, and two buyers must never both be told they hold the same seat.",
+      palette: ["client", "cdn", "lb", "app", "cache", "db", "queue", "worker"],
+      data: { records: 5e8, bytes: 250, zipf: 1.1, overhead: 1.4 },
+      flows: [
+        { id: "browse", method: "GET", path: "/events/{id}/seats", desc: "Show the seat map with availability.", kind: "read", p99: 120, appMs: [2, 8], steps: [{ op: "read", store: "db", cached: true }] },
+        { id: "reserve", method: "POST", path: "/reservations", desc: "Hold one seat for the buyer.", kind: "write", p99: 300, appMs: [3, 10], steps: [{ op: "write", store: "db", serial: true, when: (a) => a.opts.hold === "eventlock" }, { op: "write", store: "db", when: (a) => a.opts.hold !== "eventlock" }] },
+      ],
+      suites: [
+        { id: "steady", name: "Ordinary day", desc: "Sales spread over many events.", rates: { browse: 5000, reserve: 200 } },
+        { id: "onsale", name: "Stadium on-sale", desc: "A stadium show goes on sale: traffic rises eightfold and 80% of it is for that one event.", rates: { browse: 40000, reserve: 1500 }, shape: "spike", hot: 0.8 },
+        { id: "dbdown", name: "Database node lost", desc: "Ordinary traffic. From minute 20 to 40 one replica of the busiest shard is down.", rates: { browse: 5000, reserve: 200 }, fail: { kind: "db" } },
+      ],
+      limits: { stale: 5, rf: 3, rpo0: true, budget: 12 },
+      constraints: ["A seat is never held by two buyers.", "The seat map is at most 5 s out of date.", "No acknowledged reservation is lost: 3 copies with quorum acknowledgement.", "Stay within $12 per hour."],
+      db: { keys: [{ id: "event", name: "Event ID", point: {}, skew: 2 }, { id: "user", name: "Buyer ID", point: { browse: false }, skew: 1 }] },
+      opts: { app: [["hold", "Reserving a seat", [["check", "Read the seat, then write if it was free"], ["eventlock", "Lock the whole event, then write"], ["cond", "One conditional write on the seat row"]], "check"]] },
+      checks: [({ plans, dbs, key }) => { const pl = plans.reserve; if (!pl.ok) return null; const a = pl.subs[0].app, db = dbs[0], m = a.opts.hold, k = db && key(db);
+        const race = m === "check", split = m === "cond" && k && k.id !== "event";
+        return { name: "A seat is never held by two buyers", ok: !race && !split, node: race ? a.id : db && db.id, why: race ? `${a.name} reads the seat and writes it in two separate steps. Two buyers can both read "free" before either writes, and both are told they hold the seat. Make the check and the write one atomic operation.` : split ? `${db.name} is partitioned by ${k.name}, so the same seat's reservations from two buyers land on different shards and neither conditional write sees the other. Partition by event so a seat has one home.` : "" }; }],
+      ref: { nodes: [N("c", "client", 40, 240), N("lb", "lb", 250, 240, "lb.large", 2), N("app", "app", 460, 240, "app.xlarge", 7, { hold: "cond" }), N("ca", "cache", 680, 140, "cache.large", 2, { ttl: 10, inval: "write" }), N("db", "db", 680, 340, "db.xlarge", 1, { key: "event", rf: 3, ack: "quorum" })], edges: [["c", "lb"], ["lb", "app"], ["app", "ca"], ["app", "db"]] },
+      mutations: [
+        ["read then write", (d, n) => (n("app").opts.hold = "check"), "two buyers"],
+        ["event lock", (d, n) => (n("app").opts.hold = "eventlock"), "on-sale"],
+        ["partition by buyer", (d, n) => (n("db").opts.key = "user"), "two buyers"],
+        ["no cache", (d) => (d.edges = d.edges.filter((e) => e[1] !== "ca")), "on-sale"],
+        ["cache waits for ttl 60", (d, n) => { n("ca").opts.inval = "ttl"; n("ca").opts.ttl = 60; }, "Staleness"],
+        ["small shards", (d, n) => { n("db").type = "db.small"; n("db").n = 4; }, "on-sale"],
+      ],
+      solution: "**Correctness first: one atomic step.** Reading a seat and then writing it leaves a gap in which a second buyer reads the same \"free\". Locking the whole event closes the gap but makes every reservation for a stadium wait in a single line, which the on-sale suite turns into timeouts. A conditional write on the seat row (\"set holder to me only if holder is empty\") is atomic and only contends with buyers who want that same seat.\n\n**Partition by event.** The conditional write only protects a seat if every attempt on that seat reaches the same shard. Partitioned by buyer, two buyers' attempts on one seat go to different shards and both succeed.\n\n**One hot event cannot be spread out.** With 80% of traffic on one event, that event's shard carries almost everything, and adding shards does nothing for it. This is the case where a bigger machine beats more machines: the shard holding the hot event has to be large enough for the on-sale write rate on its own.\n\n**Keep readers off the database.** Seat-map reads outnumber reservations twenty to one and almost all ask for the same event. A cache with a short TTL, deleted when a seat changes, serves them and stays inside the 5 s freshness limit. Without it the reads land on the same hot shard as the writes.\n\n**What a real system adds.** A virtual waiting room in front of the sale admits buyers at the rate the reserve path can take, and holds expire after a few minutes so abandoned seats return to sale.",
+    },
+  ];
+})();

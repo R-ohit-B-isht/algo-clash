@@ -1,0 +1,1 @@
+[{"name":"Direct comparison","intuition":"The tree's shape is fixed, so read the three values.","algorithm":"1. Return `root.val == root.left.val + root.right.val`.","code":"class Solution:\n    def checkTree(self, root: Optional[TreeNode]) -> bool:\n        return root.val == root.left.val + root.right.val","complexity":"- Time complexity: `O(1)`\n- Space complexity: `O(1)`"}]

@@ -1,0 +1,1 @@
+[{"args":"[1,13,13]","expect":"1"},{"args":"[5]","expect":"5"},{"args":"[21]","expect":"21"},{"args":"[20]","expect":"20"},{"args":"[10]","expect":"10"},{"args":"[17]","expect":"17"},{"args":"[2]","expect":"2"},{"args":"[7]","expect":"7"}]

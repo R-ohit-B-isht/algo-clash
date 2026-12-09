@@ -1,0 +1,1 @@
+[{"args":"4, 4","expect":"9"},{"args":"5, 4","expect":"21"},{"args":"5, 5","expect":"21"},{"args":"2, 3","expect":"2"},{"args":"4, 3","expect":"9"},{"args":"4, 5","expect":"9"},{"args":"3, 5","expect":"4"},{"args":"2, 6","expect":"2"},{"args":"3, 3","expect":"4"},{"args":"2, 2","expect":"2"},{"args":"5, 3","expect":"21"},{"args":"5, 2","expect":"16"}]

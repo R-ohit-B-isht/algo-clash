@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a162e">
+<title>Algo Clash · Infinity Citadel</title>
+<meta name="description" content="Clash Royale + Clash of Clans + Infinity Tower mobile game powered by every lesson, topic, problem, SQL challenge, flashcard, and system design lab in Unfreeze DSA Study Desk.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f62d6'/%3E%3Cpath d='M6 22l3-11 7 5 7-5 3 11z' fill='%23fbbf24' stroke='%23091326' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="game/game.css">
+</head>
+<body>
+<div class="device-stage">
+  <div class="phone-shell" id="app">
+    <!-- Top HUD: Player Level, Trophies, Gold, Elixir, Gems, Audio, Classic Desk -->
+    <header class="top-hud" id="top-hud">
+      <div class="hud-profile" id="hud-profile" role="button" tabindex="0" title="Profile & Achievements">
+        <div class="lvl-shield" id="hud-lvl">1</div>
+        <div class="profile-meta">
+          <div class="player-name" id="hud-name">Algorithmist</div>
+          <div class="xp-track"><div class="xp-fill" id="hud-xp-fill"></div></div>
+        </div>
+      </div>
+      <div class="hud-resources">
+        <div class="res-pill gold" title="Gold">
+          <span class="res-ico" data-ico="gold"></span>
+          <span class="res-val" id="hud-gold">0</span>
+        </div>
+        <div class="res-pill elixir" title="Elixir">
+          <span class="res-ico" data-ico="elixir"></span>
+          <span class="res-val" id="hud-elixir">0</span>
+        </div>
+        <div class="res-pill gems" title="Gems">
+          <span class="res-ico" data-ico="gem"></span>
+          <span class="res-val" id="hud-gems">0</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button class="hud-icon-btn" id="btn-sound" aria-label="Toggle sound" title="Sound"></button>
+      </div>
+    </header>
+
+    <!-- Main Viewport -->
+    <main class="screen-host" id="screen-host" tabindex="-1"></main>
+
+    <!-- Bottom Clash Navigation Bar (5 Tabs) -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Game navigation">
+      <button class="nav-tab" data-tab="village">
+        <span class="nav-ico" data-ico="village" data-size="22"></span>
+        <span class="nav-lbl">Village</span>
+        <span class="nav-dot" id="dot-village" hidden></span>
+      </button>
+      <button class="nav-tab" data-tab="deck">
+        <span class="nav-ico" data-ico="deck" data-size="22"></span>
+        <span class="nav-lbl">Deck</span>
+        <span class="nav-dot" id="dot-deck" hidden></span>
+      </button>
+      <button class="nav-tab nav-battle active" data-tab="battle">
+        <span class="nav-ico" data-ico="battle" data-size="22"></span>
+        <span class="nav-lbl">Battle</span>
+      </button>
+      <button class="nav-tab" data-tab="infinity">
+        <span class="nav-ico" data-ico="infinity" data-size="22"></span>
+        <span class="nav-lbl">Infinity</span>
+      </button>
+      <button class="nav-tab" data-tab="codex">
+        <span class="nav-ico" data-ico="codex" data-size="22"></span>
+        <span class="nav-lbl">Codex</span>
+      </button>
+    </nav>
+
+    <!-- Floating FX & Toast Layer -->
+    <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+    <div class="game-toast" id="game-toast" role="status" aria-live="polite"></div>
+
+    <!-- Modal Sheet Layer -->
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <div class="modal-sheet" id="modal-sheet" role="dialog" aria-modal="true"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Load 100% of Unfreeze DSA Study Desk Data & Engines -->
+<script src="data/legacy.js"></script>
+<script src="data/core.js"></script>
+<script src="data/lessons.js"></script>
+<script src="data/topics.js"></script>
+<script src="data/problems.js"></script>
+<script src="data/guide.js"></script>
+<script src="data/why.js"></script>
+<script src="data/prep.js"></script>
+<script src="data/sql.js"></script>
+<script src="data/cards.js"></script>
+<script src="data/lab.js"></script>
+<script src="data/more.js"></script>
+<script src="data/problems2.js"></script>
+<script src="js/py.js"></script>
+<script src="js/labsim.js"></script>
+
+<!-- Algo Clash Game Modules -->
+<script src="game/icons.js"></script>
+<script src="game/audio.js"></script>
+<script src="game/state.js"></script>
+<script src="game/arena.js"></script>
+<script src="game/village.js"></script>
+<script src="game/infinity.js"></script>
+<script src="game/codex.js"></script>
+<script src="game/app.js"></script>
+</body>
+</html>
