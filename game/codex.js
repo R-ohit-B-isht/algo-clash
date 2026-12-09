@@ -135,66 +135,54 @@
 
   function openProblemModal(p, onSolved) {
     AC.Audio.click();
-    const starter = p.stub || `def solve():\n    # ${p.title}\n    pass\n\nprint("Ready!")`;
+    const host = document.getElementById("screen-host");
+    const tests = (p.spec && p.spec.tests) || [];
+    const related = (DSA.PROBLEMS || []).filter((x) => x.pattern === p.pattern && x.id !== p.id && x.diff === p.diff).slice(0, 4);
     AC.openModal(`<div class="stack-lg">
       <div class="modal-hdr">
         <div class="grow">
           <div class="title">${AC.esc(p.title)}</div>
-          <div class="small faint">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span></div>
+          <div class="small faint">${AC.esc(p.pattern)} · <span class="diff-${p.diff}">${p.diff}</span>${p.core ? " · Core" : ""}${(p.co || []).length ? " · " + p.co.slice(0, 4).map(AC.esc).join(", ") : ""}</div>
         </div>
         <button class="modal-close" id="m-x"></button>
       </div>
+      <button class="btn primary block" id="py-guided">${AC.State.get().doneProblems[p.id] ? "Solve again, guided" : "Solve it, guided"}</button>
       <div class="study-body">${mdToHtml(p.text || "")}</div>
-      ${p.hints && p.hints.length ? `<details class="note card"><summary class="strong">Hints (${p.hints.length})</summary><div class="mt-8 study-body">${p.hints.map((h) => `<p><b>${AC.esc(Array.isArray(h) ? h[0] : "Hint")}:</b> ${AC.esc(Array.isArray(h) ? h[1] : h)}</p>`).join("")}</div></details>` : ""}
-      <textarea class="code-editor" id="py-code" spellcheck="false">${AC.esc(starter)}</textarea>
-      <div class="action-grid-2">
-        <button class="btn sm block" id="py-run">Run</button>
-        <button class="btn sm block" id="py-sol">Solution</button>
-      </div>
-      <div class="code-out" id="py-out" hidden></div>
-      <div class="study-body" id="sol-box" hidden></div>
-      <button class="btn primary block" id="py-claim">Mark as solved</button>
+      ${tests.length ? `<div class="stack"><div class="sec-label">Tests it must pass</div>${tests.slice(0, 4).map((t) => `<div class="kv mono small"><span>${AC.esc(p.spec.fn)}(${AC.esc(AC.clip(t.args, 60))})</span><b>${AC.esc(AC.clip(t.expect, 40))}</b></div>`).join("")}</div>` : ""}
+      ${p.judge_note ? `<div class="note small">${AC.inline(p.judge_note)}</div>` : ""}
+      ${p.hints && p.hints.length ? `<details class="card track"><summary><span class="item-title grow">Hints</span><span class="small faint">${p.hints.length}</span></summary><div class="mt-12 study-body"><ol>${p.hints.map((h) => `<li>${AC.inline(Array.isArray(h) ? h.join(": ") : h)}</li>`).join("")}</ol></div></details>` : ""}
+      <details class="card track" id="sol-d"><summary><span class="item-title grow">Approaches, from slow to fast</span><span class="chev">${AC.ico("chev", 16)}</span></summary><div class="study-body mt-12" id="sol-box">Loading…</div></details>
+      <details class="card track"><summary><span class="item-title grow">Write it yourself</span><span class="small faint">runs the real tests</span></summary>
+        <div class="stack mt-12">
+          <textarea class="code-editor" id="py-code" spellcheck="false" autocapitalize="off" autocomplete="off">${AC.esc(p.starter || "")}</textarea>
+          <button class="btn block" id="py-run">Run the tests</button>
+          <div class="code-out" id="py-out" hidden></div>
+        </div>
+      </details>
+      ${related.length ? `<div class="stack"><div class="sec-label">Similar problems</div>${related.map((x) => `<button class="kv" data-rel="${AC.esc(x.id)}"><span>${AC.esc(x.title)}</span><span class="diff-${x.diff}">${x.diff}</span></button>`).join("")}</div>` : ""}
     </div>`, (m) => {
       m.querySelector("#m-x").onclick = AC.closeModal;
+      m.querySelector("#py-guided").onclick = () => { AC.closeModal(); AC.World.playSolve(host, AC.World.solveNode(p), () => { AC.UI.leave(); AC.updateHud(); if (onSolved) onSolved(); }); };
+      m.querySelectorAll("[data-rel]").forEach((b) => (b.onclick = () => { AC.closeModal(); openProblemModal(DSA.PROBLEMS.find((x) => x.id === b.dataset.rel), onSolved); }));
       const out = m.querySelector("#py-out");
       m.querySelector("#py-run").onclick = async () => {
-        out.hidden = false;
-        out.textContent = "Booting Pyodide Python runtime…";
+        out.hidden = false; out.textContent = "Starting Python (first run takes a few seconds)…";
         try {
-          if (window.Py && typeof window.Py.run === "function") {
-            const res = await window.Py.run(m.querySelector("#py-code").value);
-            out.textContent = (res.out || "") + (res.err ? "\nERR: " + res.err : "") || "(No output)";
-          } else {
-            out.textContent = "Python worker unavailable in this context.";
-          }
-        } catch (e) {
-          out.textContent = "Error: " + e.message;
-        }
+          const res = await window.Py.tests(m.querySelector("#py-code").value, p.spec, 20000), rs = res.results || [];
+          if (res.error) { out.textContent = res.error; return; }
+          const okN = rs.filter((r) => r.ok).length;
+          out.textContent = `${okN} of ${rs.length} tests passed\n` + rs.map((r) => `${r.ok ? "PASS" : "FAIL"}  ${p.spec.fn}(${AC.clip(r.args, 50)})${r.ok ? "" : `\n      expected ${AC.clip(r.expect || "", 50)}\n      got      ${AC.clip(r.error || r.got || "", 90)}`}`).join("\n");
+          if (rs.length && okN === rs.length && !AC.State.get().doneProblems[p.id]) { rewardToast(AC.State.markStudyDone("problem", p.id), p.title); AC.updateHud(); if (onSolved) onSolved(); }
+        } catch (e) { out.textContent = "Python could not start: " + (e && e.message || e); }
       };
-      m.querySelector("#py-sol").onclick = async () => {
+      let loaded = false;
+      m.querySelector("#sol-d").ontoggle = async () => {
+        if (loaded) return; loaded = true;
         const box = m.querySelector("#sol-box");
-        box.hidden = false;
-        box.innerHTML = "Loading solution walkthrough…";
         try {
-          const r = await fetch(`data/sol/${encodeURIComponent(p.id)}.json`);
-          if (!r.ok) throw new Error("Walkthrough not found");
-          const data = await r.json();
-          const approaches = Array.isArray(data) ? data : (data.approaches || [data]);
-          box.innerHTML = approaches.map((a) => `<div class="mb-8 card">
-            <div class="strong">${AC.esc(a.name || a.title || "Optimal Approach")}</div>
-            ${a.time || a.space ? `<div class="small faint">${AC.esc(a.time || "")} ${AC.esc(a.space || "")}</div>` : ""}
-            <div>${mdToHtml(a.note || a.why || a.explain || "")}</div>
-            ${a.code ? `<pre><code>${AC.esc(a.code)}</code></pre>` : ""}
-          </div>`).join("");
-        } catch (e) {
-          box.innerHTML = `<div class="card">Pattern: <b>${AC.esc(p.pattern)}</b>. Open Patterns for the template.</div>`;
-        }
-      };
-      m.querySelector("#py-claim").onclick = () => {
-        const res = AC.State.markStudyDone("problem", p.id, p.pattern);
-        rewardToast(res, p.title);
-        AC.closeModal();
-        if (onSolved) onSolved();
+          const data = await (await fetch(`data/sol/${encodeURIComponent(p.id)}.json`)).json();
+          box.innerHTML = data.map((a, i) => `<h3>${i + 1}. ${AC.esc(a.name || "Approach")}</h3>${mdToHtml(a.intuition || "")}${a.algorithm && a.algorithm.trim() ? `<h4>Algorithm</h4>${mdToHtml(a.algorithm)}` : ""}${a.code ? `<pre><code>${AC.esc(a.code)}</code></pre>` : ""}${a.complexity ? `<div class="g-note key"><b>Cost</b>${mdToHtml(a.complexity)}</div>` : ""}`).join("") || "No walkthrough for this problem.";
+        } catch (e) { box.textContent = "No walkthrough for this problem."; }
       };
     });
   }
@@ -254,7 +242,7 @@
           ${[["all", "All (256)"], ["algo", "DSA"], ["sd", "System Design"], ["math", "Math"]].map(([k, lbl]) => `<button class="${course === k ? "active" : ""}" data-c="${k}">${lbl}</button>`).join("")}
         </div>
         <div class="list">
-          ${list.slice(0, 70).map((g) => `<button class="list-item" data-gid="${AC.esc(g.id)}">
+          ${list.map((g) => `<button class="list-item" data-gid="${AC.esc(g.id)}">
             <div>
               <div class="li-title">${S.doneGuide[g.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(g.title)}</div>
               <div class="li-sub">${AC.esc(g.group || "")} · ${(g.steps || []).length} steps</div>
@@ -331,7 +319,7 @@
           ${groups.map((g) => `<button class="${grp === g ? "active" : ""}" data-g="${AC.esc(g)}">${AC.esc(g)}</button>`).join("")}
         </div>
         <div class="list">
-          ${list.slice(0, 75).map((t) => `<button class="list-item" data-tid="${AC.esc(t.id)}">
+          ${list.map((t) => `<button class="list-item" data-tid="${AC.esc(t.id)}">
             <div>
               <div class="li-title">${S.doneTopics[t.id] ? `<span class="diff-Easy">✓</span> ` : ""}${AC.esc(t.title)}</div>
               <div class="li-sub">${AC.esc(t.group)} ${t.cost ? "· " + AC.esc(t.cost) : ""}</div>
@@ -354,15 +342,11 @@
               </div>
               <button class="modal-close" id="m-x"></button>
             </div>
+            <button class="btn primary block" id="t-done">Study it with questions</button>
             <div class="study-body">${mdToHtml(t.body)}</div>
-            <button class="btn primary block" id="t-done">Mark as done</button>
           </div>`, (m) => {
             m.querySelector("#m-x").onclick = AC.closeModal;
-            m.querySelector("#t-done").onclick = () => {
-              rewardToast(AC.State.markStudyDone("topic", t.id), t.title);
-              AC.closeModal();
-              draw();
-            };
+            m.querySelector("#t-done").onclick = () => { AC.closeModal(); AC.World.playReader(host, AC.World.topicNode(t), () => { AC.UI.leave(); AC.updateHud(); draw(); }); };
           });
         };
       });

@@ -29,6 +29,7 @@
       doneLessons: {},
       donePatterns: {},
       doneTopics: {},
+      doneMisc: {},
       doneProblems: {},
       doneGuide: {},
       doneWhy: {},
@@ -102,7 +103,23 @@
     return Math.round(150 * Math.pow(1.25, lv - 1));
   }
 
+  const dayPlus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const SKILLS = ["Recall", "Code", "Cost", "Reasoning"];
+  const skillOf = (e) => /code|line|template|query|sql/i.test(e || "") ? "Code" : /cost|space|estimate|budget|stab/i.test(e || "") ? "Cost" : /why|predict|approach|technique|pattern|order|room|boss|theme|system/i.test(e || "") ? "Reasoning" : "Recall";
+  function today() { state.days = state.days || {}; return state.days[todayKey()] || (state.days[todayKey()] = { xp: 0, right: 0, total: 0 }); }
+  function answer(eyebrow, right) {
+    const d = today(); d.total += 1; if (right) d.right += 1;
+    state.skills = state.skills || {}; const k = skillOf(eyebrow), sk = state.skills[k] || (state.skills[k] = [0, 0]);
+    sk[1] += 1; if (right) sk[0] += 1;
+    state.run = right ? (state.run || 0) + 1 : 0; state.comboBest = Math.max(state.comboBest || 0, state.run);
+    save();
+  }
+  /* Review schedule: a missed question returns today, then after 1, 3 and 7 days; four right answers in a row retire it. */
+  const GAPS = [1, 3, 7];
+  const dueSpots = () => state.weakSpots.filter((w) => !w.due || w.due <= todayKey());
+
   function addRewards({ xp = 0, gems = 0 }) {
+    today().xp += xp;
     state.xp += xp;
     state.totalXp += xp;
     state.gems += gems;
@@ -128,7 +145,8 @@
       sql: "doneSql",
       lab: "doneLabs",
       story: "doneStories",
-      card: "doneCards"
+      card: "doneCards",
+      misc: "doneMisc"
     };
     const bucket = map[kind];
     const firstTime = bucket ? !state[bucket][id] : true;
@@ -155,20 +173,23 @@
 
   function recordMistake(item) {
     if (!item || !item.id) return;
-    if (!state.weakSpots.some((w) => w.id === item.id)) {
-      state.weakSpots.unshift(item);
-      if (state.weakSpots.length > 30) state.weakSpots.pop();
-      save();
+    const old = state.weakSpots.find((w) => w.id === item.id);
+    if (old) { old.box = 0; old.due = todayKey(); old.misses = (old.misses || 1) + 1; }
+    else {
+      state.weakSpots.unshift(Object.assign({ box: 0, due: todayKey(), misses: 1 }, item));
+      if (state.weakSpots.length > 150) state.weakSpots.pop();
     }
+    save();
   }
 
   function clearWeakSpot(id) {
-    const before = state.weakSpots.length;
-    state.weakSpots = state.weakSpots.filter((w) => w.id !== id);
-    if (state.weakSpots.length !== before) {
-      state.daily.reviews += 1;
-      addRewards({ xp: 45, gems: 1 });
-    }
+    const w = state.weakSpots.find((x) => x.id === id);
+    if (!w) return;
+    w.box = (w.box || 0) + 1;
+    if (w.box > GAPS.length) { state.weakSpots = state.weakSpots.filter((x) => x !== w); state.retired = (state.retired || 0) + 1; }
+    else w.due = dayPlus(GAPS[w.box - 1]);
+    state.daily.reviews += 1;
+    addRewards({ xp: 45, gems: w.box > GAPS.length ? 2 : 0 });
   }
 
   function openChest(idx) {
@@ -242,6 +263,7 @@
   }
 
   AC.State = {
+    answer, dueSpots, SKILLS, todayKey, dayPlus,
     league,
     buyFreeze,
     get: () => state,

@@ -17,6 +17,13 @@
     { id: "why", ico: "shield", name: "Why", sub: "Explain it · heals 25", dmg: 90 }
   ];
 
+  const DEEP = [
+    { id: "concept", ico: "topics", name: "Concept", sub: "Definitions and key terms", dmg: 120, pick: (q) => /Name it|Fill the gap|Recall|table|step|theme|Key point|system/i.test(q.eyebrow || "") },
+    { id: "trace", ico: "play", name: "Trace", sub: "Read code, predict the value", dmg: 170, pick: (q) => /code|line|Predict|template|query/i.test(q.eyebrow || "") },
+    { id: "cost", ico: "bolt", name: "Cost", sub: "Time and space · heals 15", dmg: 110, heal: 15, pick: (q) => /Cost|Space|Estimate|Stab|budget/i.test(q.eyebrow || "") },
+    { id: "any", ico: "duel", name: "Wildcard", sub: "Anything from the bank", dmg: 150, pick: () => true }
+  ];
+  let subject = "all";
   let fight = null;
   let lastHit = false;
 
@@ -49,7 +56,21 @@
         <div class="meter"><span>You</span><div class="bar thick"><i style="width:${pPct}%"></i></div><span class="num">${Math.max(0, F.hp)}/${F.maxHp}</span></div>
       </div>
       <div class="stack">
+        <div class="eyebrow">Subject</div>
+        <div class="seg">${[["all", "Everything"]].concat(AC.World.TRACKS.map((t) => [t.id, t.name])).map(([id, nm]) => `<button class="${subject === id ? "active" : ""}" data-subj="${id}">${nm}</button>`).join("")}</div>
+        <div class="small faint num">${AC.World.poolOf(subject).length} questions in this bank · best streak ${AC.State.get().comboBest || 0} · highest floor ${AC.State.get().bestBossFloor || 1}</div>
+      </div>
+      <div class="stack">
         <div class="eyebrow">Answer to attack</div>
+        <div class="action-grid-2">
+          ${DEEP.map((m) => `<button class="move" data-deep="${m.id}">
+            ${AC.ico(m.ico, 24)}
+            <span class="strong mt-8">${m.name}</span>
+            <span class="small faint">${m.sub}</span>
+            <span class="small strong num">${m.dmg} dmg</span>
+          </button>`).join("")}
+        </div>
+        <div class="eyebrow mt-8">Classic moves</div>
         <div class="action-grid-2">
           ${MOVES.map((m) => `<button class="move" data-move="${m.id}">
             ${AC.ico(m.ico, 24)}
@@ -62,6 +83,8 @@
     </div>`;
     lastHit = false;
 
+    host.querySelectorAll("[data-subj]").forEach((b) => (b.onclick = () => { AC.Audio.click(); subject = b.dataset.subj; renderDuel(host); }));
+    host.querySelectorAll("[data-deep]").forEach((b) => (b.onclick = () => { AC.Audio.click(); launchDeep(host, DEEP.find((m) => m.id === b.dataset.deep)); }));
     const run = { pattern: launchPatternStrike, code: launchCodeFillStrike, sql: launchSqlSmite, why: launchWhyParry };
     host.querySelectorAll("[data-move]").forEach((b) => {
       b.onclick = () => { AC.Audio.click(); run[b.dataset.move](host); };
@@ -141,6 +164,14 @@
       },
       onNext: (won) => applyOutcome(host, won, dmg, heal)
     });
+  }
+
+  /* Moves that draw on the full question bank of the chosen subject. */
+  function launchDeep(host, m) {
+    const pool = AC.World.poolOf(subject).filter(m.pick);
+    if (!pool.length) return AC.toast("No questions of this kind in this subject");
+    const q = pool[Math.floor(Math.random() * pool.length)];
+    AC.World.ask(host, Object.assign({}, q, { eyebrow: `${m.name} · ${m.dmg} dmg · ${q.world || q.title}` }), { progress: 1 - Math.max(0, fight.bossHp) / fight.bossMaxHp, onExit: () => renderDuel(host), okTitle: "Hit", badTitle: "Missed" }, (won) => applyOutcome(host, won, m.dmg, m.heal || 0));
   }
 
   function launchPatternStrike(host) {

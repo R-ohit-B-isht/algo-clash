@@ -4,19 +4,40 @@
 
   AC.esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
+  /* Markdown: fenced code, tables, bullet and numbered lists, headings, paragraphs. */
   AC.md = (src) => {
     if (!src) return "";
-    let s = AC.esc(src);
-    s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code>${code.trim()}</code></pre>`);
-    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
-    s = s.replace(/^### (.+)$/gm, "<h3>$1</h3>");
-    s = s.replace(/^## (.+)$/gm, "<h2>$1</h2>");
-    s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-    s = s.replace(/^- (.+)$/gm, "• $1<br>");
-    s = s.replace(/<\/h([23])>\n+/g, "</h$1>");
-    s = s.replace(/\n+(<h[23]>)/g, "$1").replace(/(<\/pre>)\n+/g, "$1");
-    s = s.replace(/\n\n+/g, "<br><br>");
-    return s;
+    const inl = (t) => AC.esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:]|$)/g, "$1<i>$2</i>");
+    const lines = String(src).replace(/\r/g, "").split("\n"), out = [];
+    let i = 0, para = [];
+    const flush = () => { if (para.length) { out.push(`<p>${inl(para.join(" "))}</p>`); para = []; } };
+    const cells = (l) => l.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+    while (i < lines.length) {
+      const l = lines[i];
+      if (/^```/.test(l.trim())) { flush(); const buf = []; i++; while (i < lines.length && !/^```/.test(lines[i].trim())) buf.push(lines[i++]); i++; out.push(`<pre><code>${AC.esc(buf.join("\n"))}</code></pre>`); continue; }
+      if (/^\s*\|.*\|\s*$/.test(l)) {
+        flush(); const rows = []; while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
+        const hasHead = rows[1] && /^[\s|:-]+$/.test(rows[1]);
+        const body = hasHead ? rows.slice(2) : rows;
+        out.push(`<div class="tbl"><table>${hasHead ? `<thead><tr>${cells(rows[0]).map((c) => `<th>${inl(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${body.map((r) => `<tr>${cells(r).map((c) => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+        continue;
+      }
+      const h = /^(#{2,4}) (.+)$/.exec(l);
+      if (h) { flush(); out.push(`<h${h[1].length}>${inl(h[2])}</h${h[1].length}>`); i++; continue; }
+      if (/^\s*([-*•]|\d+\.) /.test(l)) {
+        flush(); const ord = /^\s*\d+\. /.test(l), items = [];
+        while (i < lines.length && (/^\s*([-*•]|\d+\.) /.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) {
+          if (/^\s*([-*•]|\d+\.) /.test(lines[i])) items.push(lines[i].replace(/^\s*([-*•]|\d+\.) /, "")); else items[items.length - 1] += " " + lines[i].trim();
+          i++;
+        }
+        out.push(`<${ord ? "ol" : "ul"}>${items.map((x) => `<li>${inl(x)}</li>`).join("")}</${ord ? "ol" : "ul"}>`);
+        continue;
+      }
+      if (!l.trim()) { flush(); i++; continue; }
+      para.push(l.trim()); i++;
+    }
+    flush();
+    return out.join("");
   };
 
   AC.inline = (src) => AC.esc(src || "").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
@@ -93,6 +114,7 @@
       btns[pick].classList.add(right ? "correct" : "wrong");
       if (!right && btns[ok]) btns[ok].classList.add("correct");
       if (right) AC.Audio.elixir(); else AC.Audio.wrong();
+      AC.State.answer(eyebrow, right);
       if (onAnswer) onAnswer(right);
       feedback(host, {
         right,
