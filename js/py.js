@@ -63,6 +63,7 @@
     tests: (src, spec, timeout) => call("tests", { src, spec }, timeout),
     run: (src) => call("run", { src }),
     trace: (src) => call("trace", { src }),
+    vtrace: (src, spec) => call("vtrace", { src, spec: spec || null }, 20000),
     sql: (src, spec) => call("sql", { src, spec }, 20000),
   };
 })();

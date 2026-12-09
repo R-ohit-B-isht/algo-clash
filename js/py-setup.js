@@ -7,11 +7,12 @@ self.pySetup = async function (base) {
     put(base + "py/harness.py", "harness.py"),
     put(base + "vendor/pytutor/pg_logger.py", "pg_logger.py"),
     put(base + "vendor/pytutor/pg_encoder.py", "pg_encoder.py"),
+    put(base + "py/vtrace.py", "vtrace.py"),
   ]);
   py.runPython(`
 import sys, types, json, io
 _imp = types.ModuleType('imp'); _imp.new_module = types.ModuleType; sys.modules['imp'] = _imp
-import harness, pg_logger
+import harness, pg_logger, vtrace
 pg_logger.MAX_EXECUTED_LINES = 1500
 def _trace(src):
     out = []
@@ -70,6 +71,7 @@ def _sql(setup, sql, ref, check, ordered):
 self.pyCall = function (py, type, src, spec) {
   if (type === "sql") return py.loadPackage("sqlite3").then(() => { if (!py.globals.has("_sql")) py.runPython(SQL_PY); const f = py.globals.get("_sql"); return JSON.parse(f(spec.setup, src, spec.ref || "", spec.check || "", !!spec.ordered)); });
 
+  if (type === "vtrace") return JSON.parse(py.globals.get("vtrace").vtrace(src, spec ? JSON.stringify(spec) : ""));
   const fn = py.globals.get(type === "tests" ? "harness" : type === "trace" ? "_trace" : "_run");
   return JSON.parse(type === "tests" ? fn.run_tests(src, JSON.stringify(spec)) : fn(src));
 };

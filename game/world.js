@@ -365,7 +365,10 @@
     const sol = cands.find((s) => body(s) >= 5 && body(s) <= 30 && !/built-?in|library/i.test(s.name)) || cands.find((s) => body(s) >= 3 && body(s) <= 40) || cands[0];
     const costLine = (c) => [["Time", bigO(c, "Time")], ["Space", bigO(c, "Space")]].filter((x) => x[1]).map((x) => `${x[0]} <code>${AC.esc(x[1])}</code>`).join(" · ");
     const brute = sols.length > 1 && sols[0] !== sol ? sols[0] : null;
-    const steps = ["read"].concat(brute ? ["brute"] : [], sol ? ["idea", "build", "cost"] : []);
+    const canRun = (x) => x && x.code && x.code.includes("def " + p.spec.fn + "(") && p.spec.kind !== "ops";
+    const test = AC.Trace.pickTest(p.spec), tspec = Object.assign({}, p.spec, { args: test.args }), label = `${p.spec.fn}(${test.args})`;
+    const steps = ["read"].concat(brute ? ["brute"] : [], sol ? ["idea"].concat(canRun(sol) ? ["watch", "trace"] : [], ["build", "cost", "growth"]) : []);
+    let traced = null, traceQs = null, tlabel = label;
     let at = 0;
     const chrome = () => ({ progress: at / steps.length, count: `${at + 1}/${steps.length}`, onExit: back });
     const next = () => { at++; go(); };
@@ -379,11 +382,27 @@
       if (k === "read") return teach(`${p.pattern} · ${p.diff}`, p.title, AC.md(p.text) + `<h3>Examples</h3>` + p.spec.tests.slice(0, 2).map((t) => `<div class="kv mono small"><span>${AC.esc(p.spec.fn)}(${AC.esc(AC.clip(t.args, 60))})</span><b>${AC.esc(AC.clip(t.expect, 40))}</b></div>`).join(""));
       if (k === "brute") return teach("First idea", brute.name, AC.md(brute.intuition) + `<div class="g-note watch"><b>Cost</b>${costLine(brute.complexity)}</div><p>Next: a better way.</p>`);
       if (k === "idea") return teach("Better idea", sol.name, AC.md(sol.intuition) + (sol.algorithm && sol.algorithm.trim() ? `<h3>Algorithm</h3>` + AC.md(sol.algorithm) : "") + `<div class="g-note key"><b>Cost</b>${costLine(sol.complexity)}</div>`);
+      if (k === "watch") return watch();
+      if (k === "trace") { if (!traceQs) traceQs = traced ? AC.Trace.questions(traced, sol.code, "solve:" + p.id, p.title, tlabel) : []; if (!traceQs.length) return next(); let qi = 0; const one = () => ask(host, traceQs[qi], chrome(), (r) => { if (!r) mistakes++; qi++; qi < traceQs.length ? one() : next(); }); return one(); }
+      if (k === "growth") { const rows = sols.map((x) => ({ name: x.name, o: bigO(x.complexity, "Time") })).filter((r) => r.o); if (!rows.some((r) => AC.Trace.classify(r.o))) return next();
+        teach("Why the cost matters", "The same problem at real sizes", `<p>Drag the slider. Every approach below solves <b>${AC.esc(p.title)}</b>; the only difference is how the work grows with the input.</p><div id="gw"></div>`); AC.Trace.growth(host.querySelector("#gw"), rows); return; }
       if (k === "build") return build();
       const t = bigO(sol.complexity, "Time");
       if (!t) return next();
       const opts = AC.shuffle(uniq([t, ...AC.shuffle(COSTS.filter((c) => c !== t)).slice(0, 3)]));
       return ask(host, { id: `solve:${p.id}:cost`, title: p.title, eyebrow: "Cost", promptHtml: `What is the time cost of <b>${AC.esc(sol.name)}</b>?`, options: opts, ok: opts.indexOf(t), why: sol.complexity }, chrome(), (r) => { if (!r) mistakes++; next(); });
+    };
+    const watch = () => {
+      const runnable = sols.filter(canRun); let cur = sol, player = null; const ran = {};
+      AC.UI.frame(host, Object.assign(chrome(), { body: `<div class="eyebrow">Watch it run</div><div class="title">${AC.esc(p.title)}</div>
+        ${runnable.length > 1 ? `<div class="chip-row mt-12" id="w-tabs">${runnable.map((x, i) => `<button data-w="${i}" class="${x === sol ? "active" : ""}">${AC.esc(x.name)}<span class="num faint" data-c="${i}"></span></button>`).join("")}</div>` : ""}
+        <div id="w-box"></div>`, foot: `<button class="btn primary block" id="t-next">Continue</button>` }));
+      const show = async (x) => { if (player) player.stop(); cur = x; host.querySelectorAll("[data-w]").forEach((b) => b.classList.toggle("active", runnable[+b.dataset.w] === x));
+        const pl = await AC.Trace.mount(host.querySelector("#w-box"), { code: x.code, spec: tspec, label }); if (cur !== x) return; player = pl;
+        if (pl) { ran[x.name] = pl.lines; if (x === sol) { traced = pl.data; tlabel = pl.label; } const c = host.querySelector(`[data-c="${runnable.indexOf(x)}"]`); if (c) c.textContent = " · " + pl.lines + " lines"; } };
+      host.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => { AC.Audio.click(); show(runnable[+b.dataset.w]); }));
+      host.querySelector("#t-next").onclick = () => { AC.Audio.click(); if (player) player.stop(); next(); };
+      show(sol);
     };
     const build = () => {
       const lines = sol.code.replace(/\s+$/, "").split("\n");
@@ -598,6 +617,15 @@
         body: `<div class="eyebrow">${AC.esc(cur.sc.eyebrow || "")}</div><div class="title">${AC.inline(cur.sc.title)}</div><div class="study-body">${cur.sc.html}</div>`,
         foot: `<div class="foot-row"><button class="btn" id="c-back" ${at ? "" : "disabled"} aria-label="Previous">${AC.ico("back", 20)}</button><button class="btn primary grow" id="c-next">Continue</button></div>`
       }));
+      AC.Trace.attach(host.querySelector(".study-body"));
+      if (at === 0 && n.type === "topic") {
+        const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), tt = norm(n.ref.title);
+        const rel = nodesOf((x) => x.type === "chapter").filter((x) => { const ct = norm(x.ref.title); return x.ref.id === n.ref.id || ct === tt || ct.includes(tt) || tt.includes(ct); }).slice(0, 3);
+        if (rel.length) { const box = document.createElement("div"); box.className = "stack mt-12";
+          box.innerHTML = `<div class="sec-label">See it move</div>${rel.map((x, i) => `<button class="card track row" data-rel="${i}"><span class="ico-tile">${AC.ico("play", 18)}</span><span class="grow"><span class="item-title">${AC.esc(x.ref.title)}</span><span class="small faint" style="display:block">Animated, ${x.ref.steps.length} steps</span></span>${AC.ico("chev", 16)}</button>`).join("")}`;
+          host.querySelector(".study-body").after(box);
+          box.querySelectorAll("[data-rel]").forEach((b) => (b.onclick = () => { AC.Audio.click(); playChapter(host, rel[+b.dataset.rel], go); })); }
+      }
       host.querySelector("#c-next").onclick = () => { AC.Audio.click(); at++; go(); };
       host.querySelector("#c-back").onclick = () => { AC.Audio.click(); do { at--; } while (at > 0 && !plan[at].sc); go(); };
     };
@@ -657,7 +685,7 @@
     if (n.type === "boss") return playBoss(host, n, back);
     if (n.type === "lesson" || n.type === "topic" || n.type === "drill" || n.type === "custom") return playReader(host, n, back);
     if (n.type === "pattern") return AC.Campaign.launchPatternQuest(host, n.ref);
-    if (n.type === "sql") return AC.Campaign.launchSqlQuest(host, n.ref);
+    if (n.type === "sql") return AC.Sql.play(host, n.ref, back);
   }
 
   const findNode = (id) => nodesOf((n) => n.id === id)[0];
@@ -669,7 +697,8 @@
     if (n.type === "chapter") playChapter(host, n, back);
     else if (n.type === "why") playWhy(host, n, back);
     else if (n.type === "solve") playSolve(host, n, back);
-    else if (n.type === "pattern" || n.type === "sql") {
+    else if (n.type === "sql") AC.Sql.play(host, n.ref, back);
+    else if (n.type === "pattern") {
       const orig = AC.Campaign.renderLearn;
       AC.Campaign.renderLearn = () => { AC.Campaign.renderLearn = orig; back(); };
       n.type === "pattern" ? AC.Campaign.launchPatternQuest(host, n.ref) : AC.Campaign.launchSqlQuest(host, n.ref);

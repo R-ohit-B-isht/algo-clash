@@ -181,7 +181,10 @@
         const box = m.querySelector("#sol-box");
         try {
           const data = await (await fetch(`data/sol/${encodeURIComponent(p.id)}.json`)).json();
-          box.innerHTML = data.map((a, i) => `<h3>${i + 1}. ${AC.esc(a.name || "Approach")}</h3>${mdToHtml(a.intuition || "")}${a.algorithm && a.algorithm.trim() ? `<h4>Algorithm</h4>${mdToHtml(a.algorithm)}` : ""}${a.code ? `<pre><code>${AC.esc(a.code)}</code></pre>` : ""}${a.complexity ? `<div class="g-note key"><b>Cost</b>${mdToHtml(a.complexity)}</div>` : ""}`).join("") || "No walkthrough for this problem.";
+          box.innerHTML = data.map((a, i) => `<h3>${i + 1}. ${AC.esc(a.name || "Approach")}</h3>${mdToHtml(a.intuition || "")}${a.algorithm && a.algorithm.trim() ? `<h4>Algorithm</h4>${mdToHtml(a.algorithm)}` : ""}${a.code ? `<pre data-tr="1"><code>${AC.esc(a.code)}</code></pre>${a.code.includes("def " + p.spec.fn + "(") && p.spec.kind !== "ops" ? `<button class="btn sm block run-btn" data-watch="${i}">${AC.ico("play", 16)} Watch it run</button><div data-wbox="${i}"></div>` : ""}` : ""}${a.complexity ? `<div class="g-note key"><b>Cost</b>${mdToHtml(a.complexity)}</div>` : ""}`).join("") + `<h3>Compare the costs</h3><div id="sol-gw"></div>` || "No walkthrough for this problem.";
+          const t = AC.Trace.pickTest(p.spec);
+          box.querySelectorAll("[data-watch]").forEach((b) => (b.onclick = () => { const w = box.querySelector(`[data-wbox="${b.dataset.watch}"]`); if (w.innerHTML) { w.innerHTML = ""; return; } AC.Trace.mount(w, { code: data[+b.dataset.watch].code, spec: Object.assign({}, p.spec, { args: t.args }), label: `${p.spec.fn}(${t.args})` }); }));
+          AC.Trace.growth(box.querySelector("#sol-gw"), data.map((a) => ({ name: a.name, o: (/Time complexity:\s*`([^`]+)`/i.exec(a.complexity || "") || [])[1] })).filter((r) => r.o));
         } catch (e) { box.textContent = "No walkthrough for this problem."; }
       };
     });
@@ -676,59 +679,35 @@
   }
 
   // 11. ALGORITHM VISUALIZER (Live Sorting Arena)
+  const VIZ = [
+    ["Binary search", "def search(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n\nsearch([1, 3, 5, 7, 9, 11, 13, 15], 11)"],
+    ["Bubble sort", "def bubble(a):\n    n = len(a)\n    for i in range(n):\n        for j in range(n - i - 1):\n            if a[j] > a[j + 1]:\n                a[j], a[j + 1] = a[j + 1], a[j]\n    return a\n\nbubble([5, 2, 8, 1, 4])"],
+    ["Two pointers", "def two_sum_sorted(nums, target):\n    l, r = 0, len(nums) - 1\n    while l < r:\n        total = nums[l] + nums[r]\n        if total == target:\n            return [l, r]\n        if total < target:\n            l += 1\n        else:\n            r -= 1\n\ntwo_sum_sorted([1, 2, 4, 6, 9, 12], 13)"],
+    ["Sliding window", "def longest_unique(s):\n    seen = set()\n    l = best = 0\n    for r in range(len(s)):\n        while s[r] in seen:\n            seen.remove(s[l])\n            l += 1\n        seen.add(s[r])\n        best = max(best, r - l + 1)\n    return best\n\nlongest_unique('abcabcbb')"],
+    ["Hash map count", "def top_letter(word):\n    count = {}\n    for ch in word:\n        count[ch] = count.get(ch, 0) + 1\n    best = max(count, key=count.get)\n    return best\n\ntop_letter('banana')"],
+    ["Stack", "def valid(s):\n    stack = []\n    pair = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pair:\n            if not stack or stack.pop() != pair[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n\nvalid('{[()]}')"],
+    ["Recursion", "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nfib(4)"],
+    ["Grid BFS", "from collections import deque\n\ndef flood(grid, r, c):\n    q = deque([(r, c)])\n    grid[r][c] = 2\n    while q:\n        r, c = q.popleft()\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < len(grid) and 0 <= nc < len(grid[0]) and grid[nr][nc] == 1:\n                grid[nr][nc] = 2\n                q.append((nr, nc))\n    return grid\n\nflood([[1, 1, 0], [0, 1, 0], [1, 1, 1]], 0, 0)"],
+    ["DP table", "def climb(n):\n    dp = [0] * (n + 1)\n    dp[0] = dp[1] = 1\n    for i in range(2, n + 1):\n        dp[i] = dp[i - 1] + dp[i - 2]\n    return dp[n]\n\nclimb(6)"]
+  ];
   function viewViz(host) {
-    let arr = Array.from({ length: 18 }, () => 15 + Math.floor(Math.random() * 85));
-    let running = false;
-    function renderBars(hi = -1, hi2 = -1) {
-      const wrap = host.querySelector("#vz-bars");
-      if (!wrap) return;
-      wrap.innerHTML = arr.map((v, i) => `<i class="${i === hi ? "a" : i === hi2 ? "b" : ""}" style="height:${v}%"></i>`).join("");
-    }
+    let pl = null;
     host.innerHTML = `<div class="screen-pad">
-      ${backHeader("Visualizer")}
-      <div class="card">
-        <div class="viz" id="vz-bars"></div>
-        <div class="mt-8 action-grid-2">
-          <button class="btn primary sm block" id="vz-bubble">Bubble sort</button>
-          <button class="btn sm block" id="vz-quick">Quick sort</button>
-        </div>
-        <button class="mt-8 btn sm block" id="vz-shuf">Shuffle</button>
-      </div>
+      ${backHeader("Visualizer", "runs real Python")}
+      <div class="small muted">Pick an algorithm or paste your own code, then step through it. Change the input on the last line and run again.</div>
+      <div class="chip-row mt-12" id="vz-pre">${VIZ.map((v, i) => `<button data-v="${i}" class="${i ? "" : "active"}">${v[0]}</button>`).join("")}</div>
+      <textarea class="code-editor mt-12" id="vz-code" spellcheck="false" autocapitalize="off" autocomplete="off" rows="12">${AC.esc(VIZ[0][1])}</textarea>
+      <button class="btn primary block mt-12" id="vz-run">Run it step by step</button>
+      <div id="vz-box"></div>
+      <div class="sec-label mt-12">How the cost grows</div><div id="vz-gw"></div>
     </div>`;
     wireBack(host);
-    renderBars();
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    host.querySelector("#vz-shuf").onclick = () => { running = false; arr = Array.from({ length: 18 }, () => 15 + Math.floor(Math.random() * 85)); renderBars(); };
-    host.querySelector("#vz-bubble").onclick = async () => {
-      if (running) return;
-      running = true;
-      for (let i = 0; i < arr.length && running; i++) {
-        for (let j = 0; j < arr.length - i - 1 && running; j++) {
-          renderBars(j, j + 1);
-          if (arr[j] > arr[j + 1]) { [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]]; AC.Audio.click(); }
-          await sleep(45);
-        }
-      }
-      running = false; renderBars();
-    };
-    host.querySelector("#vz-quick").onclick = async () => {
-      if (running) return;
-      running = true;
-      async function qs(lo, hi) {
-        if (lo >= hi || !running) return;
-        let piv = arr[hi], i = lo;
-        for (let j = lo; j < hi && running; j++) {
-          renderBars(j, hi);
-          if (arr[j] < piv) { [arr[i], arr[j]] = [arr[j], arr[i]]; i++; AC.Audio.click(); }
-          await sleep(45);
-        }
-        [arr[i], arr[hi]] = [arr[hi], arr[i]];
-        await qs(lo, i - 1);
-        await qs(i + 1, hi);
-      }
-      await qs(0, arr.length - 1);
-      running = false; renderBars();
-    };
+    const ta = host.querySelector("#vz-code"), box = host.querySelector("#vz-box");
+    const run = async () => { if (pl) pl.stop(); pl = await AC.Trace.mount(box, { code: ta.value }); };
+    host.querySelector("#vz-run").onclick = () => { AC.Audio.click(); run(); };
+    host.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { host.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("active", x === b)); ta.value = VIZ[+b.dataset.v][1]; run(); }));
+    AC.Trace.growth(host.querySelector("#vz-gw"), [["Binary search", "O(log n)"], ["One pass", "O(n)"], ["Sort", "O(n log n)"], ["Nested loops", "O(n^2)"], ["All subsets", "O(2^n)"]].map(([name, o]) => ({ name, o })));
+    run();
   }
 
   // 12. 12-WEEK CAMPAIGN STUDY PLAN
